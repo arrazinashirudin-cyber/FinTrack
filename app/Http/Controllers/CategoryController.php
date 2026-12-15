@@ -108,6 +108,12 @@ class CategoryController extends Controller
                 ->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh transaksi. Nonaktifkan kategori jika tidak ingin menggunakannya lagi.');
         }
 
+        if ($category->budgets()->exists()) {
+            return redirect()
+                ->route('categories.index')
+                ->with('error', __('budgets.category_in_use'));
+        }
+
         try {
             $category->delete();
         } catch (QueryException) {

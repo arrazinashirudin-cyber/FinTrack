@@ -1,33 +1,28 @@
 <x-app-layout>
     <x-slot name="header">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-                Edit transaksi
+            <h2 class="text-2xl font-semibold tracking-tight text-ink dark:text-mist">
+                {{ __('transactions.edit_title') }}
             </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Perbarui data transaksi milikmu
+            <p class="mt-1 text-sm text-muted dark:text-haze">
+                {{ __('transactions.edit_subtitle') }}
             </p>
         </div>
     </x-slot>
 
-    <div class="py-10">
-        <div class="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
-            <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                @include('transactions.form', [
-                    'action' => route('transactions.update', $transaction),
-                    'httpMethod' => 'PUT',
-                    'submitLabel' => 'Simpan',
-                    'categories' => $categories,
-                    'transaction' => $transaction,
-                    'selectedType' => $selectedType,
-                ])
-            </div>
+    <div class="flex flex-col gap-4">
+        <x-card class="p-5 sm:p-6">
+            @include('transactions.form', [
+                'action' => route('transactions.update', $transaction),
+                'httpMethod' => 'PUT',
+                'submitLabel' => __('transactions.save'),
+            ])
+        </x-card>
 
-            <form method="POST" action="{{ route('transactions.destroy', $transaction) }}" onsubmit="return confirm('Yakin ingin menghapus transaksi ini?');">
-                @csrf
-                @method('DELETE')
-                <x-danger-button>Hapus</x-danger-button>
-            </form>
-        </div>
+        <form method="POST" action="{{ route('transactions.destroy', $transaction) }}" onsubmit="return confirm(@js(__('transactions.confirm_delete')));">
+            @csrf
+            @method('DELETE')
+            <x-danger-button>{{ __('transactions.delete') }}</x-danger-button>
+        </form>
     </div>
 </x-app-layout>

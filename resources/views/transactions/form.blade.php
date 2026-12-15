@@ -1,60 +1,79 @@
 <div>
-    <form method="POST" action="{{ $action }}" class="space-y-6">
+    <form method="POST" action="{{ $action }}" class="flex flex-col gap-5" x-data="{ submitting: false }" x-on:submit="submitting = true">
         @csrf
         @if ($httpMethod)
             @method($httpMethod)
         @endif
 
-        <div>
-            <x-input-label for="transaction_type" value="Jenis transaksi" />
-            <select id="transaction_type" name="type" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-indigo-600 dark:focus:ring-indigo-600" required>
-                <option value="income" @selected($selectedType === 'income')>Pemasukan</option>
-                <option value="expense" @selected($selectedType === 'expense')>Pengeluaran</option>
-            </select>
-            <x-input-error class="mt-2" :messages="$errors->get('type')" />
+        <div class="flex flex-col gap-1">
+            <x-input-label for="transaction_type" :value="__('transactions.type')" />
+            <x-select id="transaction_type" name="type" required>
+                <option value="income" @selected($selectedType === 'income')>{{ __('transactions.income') }}</option>
+                <option value="expense" @selected($selectedType === 'expense')>{{ __('transactions.expense') }}</option>
+            </x-select>
+            <x-input-error :messages="$errors->get('type')" />
         </div>
 
-        <div>
-            <x-input-label for="category_id" value="Kategori" />
-            <select id="category_id" name="category_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-indigo-600 dark:focus:ring-indigo-600" required>
+        <div class="flex flex-col gap-1">
+            <x-input-label for="category_id" :value="__('transactions.category')" />
+            <x-select id="category_id" name="category_id" required>
                 @forelse ($categories as $category)
                     <option value="{{ $category->id }}" data-type="{{ $category->type }}" @selected((string) old('category_id', $transaction->category_id) === (string) $category->id)>
-                        {{ $category->name }}{{ $category->is_active ? '' : ' (nonaktif)' }}
+                        {{ $category->name }}{{ $category->is_active ? '' : ' '.__('transactions.inactive_suffix') }}
                     </option>
                 @empty
-                    <option value="" disabled>Belum ada kategori</option>
+                    <option value="" disabled>{{ __('transactions.no_category') }}</option>
                 @endforelse
-            </select>
-            <p id="no_category_notice" class="mt-2 hidden text-sm text-amber-600 dark:text-amber-400">
-                Tidak ada kategori aktif untuk jenis transaksi ini.
-                <a href="{{ route('categories.index') }}" class="font-medium underline hover:text-amber-500">Kelola kategori</a>
+            </x-select>
+            <p id="no_category_notice" class="hidden text-sm text-warning-text dark:text-warning-bright">
+                {{ __('transactions.no_category_notice') }}
+                <a href="{{ route('categories.index') }}" class="font-medium underline">{{ __('transactions.manage_categories') }}</a>
             </p>
-            <x-input-error class="mt-2" :messages="$errors->get('category_id')" />
+            <x-input-error :messages="$errors->get('category_id')" />
         </div>
 
-        <div>
-            <x-input-label for="amount" value="Nominal" />
-            <x-text-input id="amount" name="amount" type="number" step="0.01" min="0.01" class="mt-1 block w-full" :value="old('amount', $transaction->amount)" required />
-            <x-input-error class="mt-2" :messages="$errors->get('amount')" />
+        <div class="flex flex-col gap-1">
+            <x-input-label for="account_id" :value="__('transactions.account')" />
+            <x-select id="account_id" name="account_id" required>
+                @foreach ($accounts as $account)
+                    <option value="{{ $account->id }}" @selected((string) old('account_id', $transaction->account_id) === (string) $account->id)>
+                        {{ $account->name }}{{ $account->archived_at ? ' '.__('transactions.archived_suffix') : '' }}
+                    </option>
+                @endforeach
+            </x-select>
+            <x-input-error :messages="$errors->get('account_id')" />
         </div>
 
-        <div>
-            <x-input-label for="transaction_date" value="Tanggal transaksi" />
-            <x-text-input id="transaction_date" name="transaction_date" type="date" class="mt-1 block w-full" :value="old('transaction_date', optional($transaction->transaction_date)->format('Y-m-d'))" required />
-            <x-input-error class="mt-2" :messages="$errors->get('transaction_date')" />
+        <div class="flex flex-col gap-1">
+            <x-input-label for="amount" :value="__('transactions.amount')" />
+            <x-text-input id="amount" name="amount" type="number" step="0.01" min="0.01" class="tabular-nums" :value="old('amount', $transaction->amount)" required />
+            <x-input-error :messages="$errors->get('amount')" />
         </div>
 
-        <div>
-            <x-input-label for="description" value="Keterangan" />
-            <textarea id="description" name="description" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-indigo-600 dark:focus:ring-indigo-600">{{ old('description', $transaction->description) }}</textarea>
-            <x-input-error class="mt-2" :messages="$errors->get('description')" />
+        <div class="flex flex-col gap-1">
+            <x-input-label for="title" :value="__('transactions.title')" />
+            <x-text-input id="title" name="title" type="text" maxlength="120" :value="old('title', $transaction->title)" />
+            <x-input-error :messages="$errors->get('title')" />
         </div>
 
-        <div class="flex items-center gap-3">
-            <x-primary-button>{{ $submitLabel }}</x-primary-button>
-            <a href="{{ route('transactions.index') }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800">
-                Batal
-            </a>
+        <div class="flex flex-col gap-1">
+            <x-input-label for="transaction_date" :value="__('transactions.date')" />
+            <x-text-input id="transaction_date" name="transaction_date" type="date" :value="old('transaction_date', optional($transaction->transaction_date)->format('Y-m-d'))" required />
+            <x-input-error :messages="$errors->get('transaction_date')" />
+        </div>
+
+        <div class="flex flex-col gap-1">
+            <x-input-label for="description" :value="__('transactions.description')" />
+            <textarea id="description" name="description" rows="3" class="block w-full min-h-11 rounded-md border-line bg-surface px-3 py-2 text-base text-ink shadow-none focus:border-accent focus:ring-accent dark:border-line-dark dark:bg-elevated dark:text-mist dark:focus:border-accent-soft dark:focus:ring-accent-soft">{{ old('description', $transaction->description) }}</textarea>
+            <x-input-error :messages="$errors->get('description')" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <x-primary-button x-bind:disabled="submitting">
+                <span x-show="!submitting">{{ $submitLabel }}</span>
+                <span x-show="submitting" x-cloak>{{ __('transactions.saving') }}</span>
+            </x-primary-button>
+            <x-button variant="secondary" :href="route('transactions.index')">{{ __('transactions.cancel') }}</x-button>
         </div>
     </form>
 </div>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Account;
 use App\Models\Transaction;
 use App\Models\User;
 
@@ -11,6 +12,7 @@ test('redirects guests to the login page', function (string $method, string $uri
     'store' => ['POST', '/transactions'],
     'edit' => ['GET', '/transactions/1/edit'],
     'update' => ['PUT', '/transactions/1'],
+    'show' => ['GET', '/transactions/1'],
     'destroy' => ['DELETE', '/transactions/1'],
 ]);
 
@@ -37,8 +39,11 @@ test('stores a transaction for the signed in user and ignores a submitted user i
     $other = User::factory()->create();
     $category = $user->categories()->where('type', 'income')->where('is_active', true)->first();
 
+    $accountId = $user->accounts()->value('id');
+
     $response = $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'income',
+        'account_id' => $accountId,
         'category_id' => $category->id,
         'amount' => '150000',
         'transaction_date' => '2026-12-01',
@@ -55,6 +60,7 @@ test('stores a transaction for the signed in user and ignores a submitted user i
 
     expect($transaction)->not->toBeNull()
         ->and($transaction->user_id)->toBe($user->id)
+        ->and($transaction->account_id)->toBe($accountId)
         ->and($transaction->category_id)->toBe($category->id)
         ->and($transaction->amount)->toBe('150000.00')
         ->and($transaction->transaction_date->toDateString())->toBe('2026-12-01')
@@ -70,6 +76,7 @@ test('rejects a category that does not belong to the signed in user', function (
 
     $response = $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'expense',
+        'account_id' => $user->accounts()->value('id'),
         'category_id' => $category->id,
         'amount' => '10000',
         'transaction_date' => '2026-12-01',
@@ -88,6 +95,7 @@ test('rejects a category whose type does not match the transaction', function ()
 
     $response = $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'expense',
+        'account_id' => $user->accounts()->value('id'),
         'category_id' => $category->id,
         'amount' => '10000',
         'transaction_date' => '2026-12-01',
@@ -106,6 +114,7 @@ test('rejects an inactive category for a new transaction', function () {
 
     $response = $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'expense',
+        'account_id' => $user->accounts()->value('id'),
         'category_id' => $category->id,
         'amount' => '10000',
         'transaction_date' => '2026-12-01',
@@ -123,6 +132,7 @@ test('rejects invalid transaction input', function (array $overrides, string $fi
 
     $response = $this->actingAs($user)->post(route('transactions.store'), array_merge([
         'type' => 'expense',
+        'account_id' => $user->accounts()->value('id'),
         'category_id' => $category->id,
         'amount' => '10000',
         'transaction_date' => '2026-12-01',
@@ -132,6 +142,7 @@ test('rejects invalid transaction input', function (array $overrides, string $fi
     $response->assertSessionHasErrors([$field => $message]);
     $this->assertDatabaseCount('transactions', 0);
 })->with([
+    'missing account' => [['account_id' => ''], 'account_id', 'Akun wajib dipilih.'],
     'missing type' => [['type' => ''], 'type', 'Jenis transaksi wajib dipilih.'],
     'unknown type' => [['type' => 'transfer'], 'type', 'Jenis transaksi harus pemasukan atau pengeluaran.'],
     'missing category' => [['category_id' => ''], 'category_id', 'Kategori wajib dipilih.'],
@@ -157,6 +168,7 @@ test('updates a transaction without changing its owner', function () {
 
     $response = $this->actingAs($user)->put(route('transactions.update', $transaction), [
         'type' => 'income',
+        'account_id' => $transaction->account_id,
         'category_id' => $category->id,
         'amount' => '175000.50',
         'transaction_date' => '2026-12-15',
@@ -188,6 +200,7 @@ test('keeps the current category when it is no longer active', function () {
 
     $response = $this->actingAs($user)->put(route('transactions.update', $transaction), [
         'type' => 'expense',
+        'account_id' => $transaction->account_id,
         'category_id' => $category->id,
         'amount' => '12000',
         'transaction_date' => '2026-12-03',
@@ -229,6 +242,7 @@ test('returns 404 when another user requests a transaction', function (string $m
 })->with([
     'edit' => ['GET', 'transactions.edit'],
     'update' => ['PUT', 'transactions.update'],
+    'show' => ['GET', 'transactions.show'],
     'delete' => ['DELETE', 'transactions.destroy'],
 ]);
 
@@ -251,6 +265,7 @@ test('escapes transaction descriptions on the list', function () {
 
     $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'expense',
+        'account_id' => $user->accounts()->value('id'),
         'category_id' => $category->id,
         'amount' => '2500',
         'transaction_date' => '2026-12-01',
@@ -269,8 +284,11 @@ test('shows the new income and expense on the dashboard', function () {
     $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
     $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
 
+    $accountId = $user->accounts()->value('id');
+
     $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'income',
+        'account_id' => $accountId,
         'category_id' => $income->id,
         'amount' => '150000',
         'transaction_date' => '2026-12-02',
@@ -279,6 +297,7 @@ test('shows the new income and expense on the dashboard', function () {
 
     $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'expense',
+        'account_id' => $accountId,
         'category_id' => $expense->id,
         'amount' => '40000',
         'transaction_date' => '2026-12-03',
@@ -312,4 +331,325 @@ test('removes a deleted transaction from the dashboard totals', function () {
     $response->assertOk();
     $response->assertSee('Rp 0');
     $response->assertDontSee('Gaji Desember');
+});
+
+test('records income and expense on the selected account and changes its balance', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $cash->update([
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $bank = Account::factory()->for($user)->create([
+        'name' => 'Bank',
+        'type' => 'bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+    $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'income',
+        'account_id' => $bank->id,
+        'category_id' => $income->id,
+        'title' => 'Gaji',
+        'amount' => '100.00',
+        'transaction_date' => '2026-03-01',
+        'description' => 'Masuk bank',
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'expense',
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'title' => 'Makan',
+        'amount' => '30.00',
+        'transaction_date' => '2026-03-02',
+        'description' => 'Keluar kas',
+    ])->assertSessionHasNoErrors();
+
+    expect($bank->runningBalance())->toBe('100.00')
+        ->and($cash->runningBalance())->toBe('-30.00');
+
+    $this->actingAs($user)
+        ->get(route('transactions.show', $user->transactions()->where('title', 'Gaji')->first()))
+        ->assertOk()
+        ->assertSee('Gaji')
+        ->assertSee(__('transactions.income'))
+        ->assertSee('Bank')
+        ->assertSee('Masuk bank')
+        ->assertSee('01/03/2026');
+});
+
+test('moves a transaction to another active account and restores the previous balance', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $cash->update(['opening_balance' => '0.00', 'opening_balance_date' => '2026-01-01']);
+    $bank = Account::factory()->for($user)->create([
+        'name' => 'Bank',
+        'type' => 'bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+    $transaction = Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'amount' => '30.00',
+        'transaction_date' => '2026-02-01',
+    ]);
+
+    expect($cash->runningBalance())->toBe('-30.00');
+
+    $this->actingAs($user)->put(route('transactions.update', $transaction), [
+        'type' => 'expense',
+        'account_id' => $bank->id,
+        'category_id' => $expense->id,
+        'amount' => '30.00',
+        'transaction_date' => '2026-02-01',
+    ])->assertSessionHasNoErrors();
+
+    expect($cash->fresh()->runningBalance())->toBe('0.00')
+        ->and($bank->fresh()->runningBalance())->toBe('-30.00')
+        ->and($transaction->fresh()->account_id)->toBe($bank->id);
+});
+
+test('removes a deleted transaction from the account balance', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $cash->update(['opening_balance' => '0.00', 'opening_balance_date' => '2026-01-01']);
+    $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+    $transaction = Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '100.00',
+        'transaction_date' => '2026-02-01',
+    ]);
+
+    expect($cash->runningBalance())->toBe('100.00');
+
+    $this->actingAs($user)->delete(route('transactions.destroy', $transaction))->assertRedirect(route('transactions.index'));
+
+    expect($cash->fresh()->runningBalance())->toBe('0.00');
+});
+
+test('ignores a transaction dated before the account opening balance date', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $cash->update([
+        'opening_balance' => '1000.00',
+        'opening_balance_date' => '2026-06-10',
+    ]);
+    $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'income',
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '500.00',
+        'transaction_date' => '2026-06-09',
+        'description' => 'Sebelum saldo awal',
+    ])->assertSessionHasNoErrors();
+
+    expect($cash->fresh()->runningBalance())->toBe('1000.00');
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'income',
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '25.50',
+        'transaction_date' => '2026-06-10',
+    ])->assertSessionHasNoErrors();
+
+    expect($cash->fresh()->runningBalance())->toBe('1025.50');
+});
+
+test('rejects an archived account and another users account', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $bank = Account::factory()->for($user)->create([
+        'name' => 'Bank',
+        'type' => 'bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $bank->update(['archived_at' => now()]);
+    $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'expense',
+        'account_id' => $bank->id,
+        'category_id' => $expense->id,
+        'amount' => '10.00',
+        'transaction_date' => '2026-02-01',
+    ])->assertSessionHasErrors([
+        'account_id' => 'Akun tidak valid atau sudah diarsipkan.',
+    ]);
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'expense',
+        'account_id' => $other->accounts()->value('id'),
+        'category_id' => $expense->id,
+        'amount' => '10.00',
+        'transaction_date' => '2026-02-01',
+    ])->assertSessionHasErrors([
+        'account_id' => 'Akun tidak valid atau sudah diarsipkan.',
+    ]);
+
+    expect($user->transactions()->count())->toBe(0);
+
+    $this->actingAs($user)
+        ->get(route('transactions.create'))
+        ->assertOk()
+        ->assertSee('Kas')
+        ->assertDontSee('>Bank<', false);
+});
+
+test('can keep an archived account on edit but cannot move the transaction to a different archived account', function () {
+    $user = User::factory()->create();
+    $bank = Account::factory()->for($user)->create([
+        'name' => 'Bank',
+        'type' => 'bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $wallet = Account::factory()->for($user)->create([
+        'name' => 'Dompet',
+        'type' => 'ewallet',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+    $transaction = Transaction::factory()->for($user)->create([
+        'account_id' => $bank->id,
+        'category_id' => $expense->id,
+        'amount' => '12.00',
+        'transaction_date' => '2026-02-01',
+    ]);
+    $bank->update(['archived_at' => now()]);
+    $wallet->update(['archived_at' => now()]);
+
+    $this->actingAs($user)->put(route('transactions.update', $transaction), [
+        'type' => 'expense',
+        'account_id' => $wallet->id,
+        'category_id' => $expense->id,
+        'amount' => '12.00',
+        'transaction_date' => '2026-02-01',
+    ])->assertSessionHasErrors('account_id');
+
+    $this->actingAs($user)->put(route('transactions.update', $transaction), [
+        'type' => 'expense',
+        'account_id' => $bank->id,
+        'category_id' => $expense->id,
+        'amount' => '18.00',
+        'transaction_date' => '2026-02-01',
+    ])->assertSessionHasNoErrors();
+
+    expect($transaction->fresh()->amount)->toBe('18.00')
+        ->and($transaction->fresh()->account_id)->toBe($bank->id);
+});
+
+test('filters search sort and paginates transactions together', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $bank = Account::factory()->for($user)->create([
+        'name' => 'Bank',
+        'type' => 'bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+    $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'title' => 'Sewa',
+        'description' => 'Kontrak',
+        'amount' => '20.00',
+        'transaction_date' => '2026-03-04',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $bank->id,
+        'category_id' => $expense->id,
+        'title' => 'Sewa bank',
+        'description' => 'Bukan kas',
+        'amount' => '20.00',
+        'transaction_date' => '2026-03-04',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'title' => 'Gaji',
+        'description' => 'Masuk',
+        'amount' => '100.00',
+        'transaction_date' => '2026-03-04',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'title' => 'Kecil',
+        'description' => 'Urutan kecil',
+        'amount' => '10.00',
+        'transaction_date' => '2026-01-02',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'title' => 'Besar',
+        'description' => 'Urutan besar',
+        'amount' => '90.00',
+        'transaction_date' => '2026-01-03',
+    ]);
+
+    $filtered = $this->actingAs($user)->get(route('transactions.index', [
+        'q' => 'Sewa',
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'type' => 'expense',
+        'from' => '2026-03-01',
+        'to' => '2026-03-31',
+    ]));
+
+    $filtered->assertOk();
+    $filtered->assertSee('Kontrak');
+    $filtered->assertDontSee('Bukan kas');
+    $filtered->assertDontSee('Masuk');
+
+    $this->actingAs($user)
+        ->get(route('transactions.index', ['sort' => 'amount', 'direction' => 'asc']))
+        ->assertOk()
+        ->assertSeeInOrder(['Urutan kecil', 'Urutan besar']);
+
+    foreach (range(1, 16) as $number) {
+        Transaction::factory()->for($user)->create([
+            'account_id' => $cash->id,
+            'category_id' => $expense->id,
+            'description' => 'Item '.str_pad((string) $number, 2, '0', STR_PAD_LEFT),
+            'transaction_date' => '2026-04-01',
+            'amount' => '10.00',
+        ]);
+    }
+
+    $page = $this->actingAs($user)->get(route('transactions.index', [
+        'q' => 'Item',
+        'page' => 2,
+    ]));
+
+    $page->assertOk();
+    $page->assertSee('Item 01');
+    $page->assertDontSee('Item 16');
+    $page->assertSee('q=Item', false);
+});
+
+test('renders the transaction list in English', function () {
+    $user = User::factory()->create();
+    app()->setLocale('en');
+
+    $this->actingAs($user)
+        ->get(route('transactions.index'))
+        ->assertOk()
+        ->assertSee('Transactions')
+        ->assertSee('Search');
 });

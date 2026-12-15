@@ -195,6 +195,7 @@ test('toggles a category between active and inactive and preserves historical tr
 
     $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'expense',
+        'account_id' => $user->accounts()->value('id'),
         'category_id' => $category->id,
         'amount' => '15000',
         'transaction_date' => '2026-12-01',

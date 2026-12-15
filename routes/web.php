@@ -1,10 +1,14 @@
 
 <?php
 
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\TransferController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -16,7 +20,15 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
-    Route::resource('transactions', TransactionController::class)->except(['show']);
+    Route::resource('accounts', AccountController::class)->except(['destroy']);
+    Route::patch('accounts/{account}/archive', [AccountController::class, 'archive'])->name('accounts.archive');
+    Route::patch('accounts/{account}/restore', [AccountController::class, 'restore'])->name('accounts.restore');
+
+    Route::resource('transactions', TransactionController::class);
+    Route::resource('transfers', TransferController::class);
+
+    Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+    Route::resource('budgets', BudgetController::class);
 
     Route::resource('categories', CategoryController::class)->except(['show']);
     Route::patch('categories/{category}/toggle', [CategoryController::class, 'toggle'])

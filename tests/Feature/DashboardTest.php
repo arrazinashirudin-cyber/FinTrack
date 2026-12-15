@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Account;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Rupiah;
@@ -184,4 +185,137 @@ test('dashboard transitions accurately across month and year boundaries in Asia 
     $januaryResponse->assertSee('Rp 0');
     $januaryResponse->assertSee('Rp 50.000');
     $januaryResponse->assertSee('-Rp 50.000');
+});
+
+test('totals active account balances and ignores activity before the opening date', function () {
+    $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
+
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $cash->update([
+        'opening_balance' => '1000.00',
+        'opening_balance_date' => '2026-12-01',
+    ]);
+    $bank = Account::factory()->for($user)->create([
+        'name' => 'Bank Aktif',
+        'type' => 'bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-12-01',
+    ]);
+    Account::factory()->for($user)->create([
+        'name' => 'Dompet Arsip',
+        'type' => 'ewallet',
+        'opening_balance' => '9000.00',
+        'opening_balance_date' => '2026-01-01',
+        'archived_at' => now(),
+    ]);
+    $income = $user->categories()->where('type', 'income')->first();
+    $expense = $user->categories()->where('type', 'expense')->first();
+
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '500.00',
+        'transaction_date' => '2026-11-30',
+        'description' => 'Sebelum saldo awal',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '25.50',
+        'transaction_date' => '2026-12-02',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'amount' => '10.00',
+        'transaction_date' => '2026-12-03',
+    ]);
+    $user->transfers()->create([
+        'from_account_id' => $cash->id,
+        'to_account_id' => $bank->id,
+        'amount' => '7.25',
+        'title' => 'Pindah dashboard',
+        'transfer_date' => '2026-12-04',
+    ]);
+
+    $response = $this->actingAs($user)->get(route('dashboard'));
+
+    $response->assertOk();
+    $response->assertViewHas('income', '25.50');
+    $response->assertViewHas('expense', '10.00');
+    $response->assertViewHas('balance', '15.50');
+    $response->assertViewHas('totalBalance', '1015.50');
+    $response->assertSee('Bank Aktif');
+    $response->assertSee('Pindah dashboard');
+    $response->assertDontSee('Dompet Arsip');
+    $response->assertDontSee('Sebelum saldo awal');
+});
+
+test('filters dashboard income to the selected period and keeps transfers out of it', function () {
+    $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
+
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $cash->update(['opening_balance' => '0.00', 'opening_balance_date' => '2026-01-01']);
+    $bank = Account::factory()->for($user)->create([
+        'name' => 'Bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $income = $user->categories()->where('type', 'income')->first();
+    $otherIncome = $other->categories()->where('type', 'income')->first();
+
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '80.00',
+        'description' => 'Gaji November',
+        'transaction_date' => '2026-11-10',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '20.00',
+        'description' => 'Gaji Desember',
+        'transaction_date' => '2026-12-10',
+    ]);
+    Transaction::factory()->for($other)->create([
+        'category_id' => $otherIncome->id,
+        'amount' => '700.00',
+        'description' => 'Gaji orang lain',
+        'transaction_date' => '2026-11-10',
+    ]);
+    $user->transfers()->create([
+        'from_account_id' => $cash->id,
+        'to_account_id' => $bank->id,
+        'amount' => '30.00',
+        'title' => 'Transfer November',
+        'transfer_date' => '2026-11-12',
+    ]);
+
+    $response = $this->actingAs($user)->get(route('dashboard', ['period' => 'last_month']));
+
+    $response->assertOk();
+    $response->assertViewHas('income', '80.00');
+    $response->assertViewHas('expense', '0.00');
+    $response->assertViewHas('balance', '80.00');
+    $response->assertSee('Gaji November');
+    $response->assertSee('Transfer November');
+    $response->assertDontSee('Gaji Desember');
+    $response->assertDontSee('Gaji orang lain');
+});
+
+test('rejects an invalid custom dashboard range', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('dashboard', ['period' => 'custom', 'from' => '2026-12-20', 'to' => '2026-12-01']))
+        ->assertSessionHasErrors('to');
+
+    $this->actingAs($user)
+        ->get(route('dashboard', ['period' => 'nope']))
+        ->assertOk()
+        ->assertSee(__('dashboard.invalid_period'));
 });

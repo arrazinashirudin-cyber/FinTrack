@@ -1,101 +1,189 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-                    Transaksi
+                <h2 class="text-2xl font-semibold tracking-tight text-ink dark:text-mist">
+                    {{ __('transactions.index_title') }}
                 </h2>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Daftar pemasukan dan pengeluaran milikmu
+                <p class="mt-1 text-sm text-muted dark:text-haze">
+                    {{ __('transactions.index_subtitle') }}
                 </p>
             </div>
 
-            <a href="{{ route('transactions.create') }}" class="inline-flex items-center rounded-md bg-gray-800 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-gray-700 dark:bg-gray-200 dark:text-gray-800 dark:hover:bg-white">
-                Tambah
-            </a>
+            <x-button :href="route('transactions.create')">
+                <x-icon name="plus" class="h-4 w-4" />
+                {{ __('transactions.add') }}
+            </x-button>
         </div>
     </x-slot>
 
-    <div class="py-10">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-300">
-                    {{ session('success') }}
+    <x-card>
+        <form method="GET" action="{{ route('transactions.index') }}" class="grid grid-cols-1 gap-4 border-b border-line px-4 py-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-line-dark">
+            <div class="flex flex-col gap-1 sm:col-span-2">
+                <x-input-label for="q" :value="__('transactions.search')" />
+                <x-text-input id="q" name="q" type="search" maxlength="100" :value="$filters['q']" :placeholder="__('transactions.search_placeholder')" />
+            </div>
+            <div class="flex flex-col gap-1">
+                <x-input-label for="filter_account" :value="__('transactions.account')" />
+                <x-select id="filter_account" name="account_id">
+                    <option value="">{{ __('transactions.all_accounts') }}</option>
+                    @foreach ($accounts as $account)
+                        <option value="{{ $account->id }}" @selected($filters['account_id'] === (string) $account->id)>{{ $account->name }}</option>
+                    @endforeach
+                </x-select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <x-input-label for="filter_category" :value="__('transactions.category')" />
+                <x-select id="filter_category" name="category_id">
+                    <option value="">{{ __('transactions.all_categories') }}</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected($filters['category_id'] === (string) $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </x-select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <x-input-label for="filter_type" :value="__('transactions.type')" />
+                <x-select id="filter_type" name="type">
+                    <option value="">{{ __('transactions.all_types') }}</option>
+                    <option value="income" @selected($filters['type'] === 'income')>{{ __('transactions.income') }}</option>
+                    <option value="expense" @selected($filters['type'] === 'expense')>{{ __('transactions.expense') }}</option>
+                </x-select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <x-input-label for="from" :value="__('transactions.from')" />
+                <x-text-input id="from" name="from" type="date" :value="$filters['from']" />
+            </div>
+            <div class="flex flex-col gap-1">
+                <x-input-label for="to" :value="__('transactions.to')" />
+                <x-text-input id="to" name="to" type="date" :value="$filters['to']" />
+            </div>
+            <div class="flex flex-col gap-1">
+                <x-input-label for="sort" :value="__('transactions.sort')" />
+                <x-select id="sort" name="sort">
+                    <option value="date" @selected($filters['sort'] === 'date')>{{ __('transactions.sort_date') }}</option>
+                    <option value="amount" @selected($filters['sort'] === 'amount')>{{ __('transactions.sort_amount') }}</option>
+                </x-select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <x-input-label for="direction" :value="__('transactions.direction')" />
+                <x-select id="direction" name="direction">
+                    <option value="desc" @selected($filters['direction'] === 'desc')>{{ __('transactions.desc') }}</option>
+                    <option value="asc" @selected($filters['direction'] === 'asc')>{{ __('transactions.asc') }}</option>
+                </x-select>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
+                <x-primary-button>{{ __('transactions.filter') }}</x-primary-button>
+                <x-button variant="secondary" :href="route('transactions.index')">{{ __('transactions.reset') }}</x-button>
+            </div>
+            @if ($errors->any())
+                <div class="sm:col-span-2 lg:col-span-4">
+                    <x-error-state>{{ $errors->first() }}</x-error-state>
                 </div>
             @endif
+        </form>
 
-            <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-gray-50 text-xs uppercase text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                            <tr>
-                                <th class="px-6 py-4 font-semibold">Tanggal</th>
-                                <th class="px-6 py-4 font-semibold">Kategori</th>
-                                <th class="px-6 py-4 font-semibold">Keterangan</th>
-                                <th class="px-6 py-4 text-right font-semibold">Nominal</th>
-                                <th class="px-6 py-4 text-right font-semibold">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                            @forelse ($transactions as $transaction)
-                                <tr>
-                                    <td class="whitespace-nowrap px-6 py-4 text-gray-700 dark:text-gray-300">
-                                        {{ $transaction->transaction_date->format('d/m/Y') }}
-                                    </td>
-                                    <td class="whitespace-nowrap px-6 py-4 font-medium text-gray-900 dark:text-white">
-                                        {{ $transaction->category->name ?? 'Tanpa kategori' }}
-                                    </td>
-                                    <td class="px-6 py-4 text-gray-600 dark:text-gray-300">
-                                        {{ $transaction->description ?: '-' }}
-                                    </td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-right font-semibold">
-                                        @if ($transaction->category && $transaction->category->type === 'income')
-                                            <span class="text-green-600 dark:text-green-400">
-                                                + {{ \App\Support\Rupiah::format($transaction->amount) }}
-                                            </span>
-                                        @else
-                                            <span class="text-red-600 dark:text-red-400">
-                                                - {{ \App\Support\Rupiah::format($transaction->amount) }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="whitespace-nowrap px-6 py-4">
-                                        <div class="flex items-center justify-end gap-3">
-                                            <a href="{{ route('transactions.edit', $transaction) }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
-                                                Edit
-                                            </a>
-                                            <form method="POST" action="{{ route('transactions.destroy', $transaction) }}" onsubmit="return confirm('Yakin ingin menghapus transaksi ini?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-sm font-medium text-red-600 hover:text-red-500 dark:text-red-400">
-                                                    Hapus
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="5" class="px-6 py-12 text-center">
-                                        <p class="font-medium text-gray-600 dark:text-gray-300">
-                                            Belum ada transaksi.
-                                        </p>
-                                        <a href="{{ route('transactions.create') }}" class="mt-4 inline-flex text-sm font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
-                                            Tambah transaksi
-                                        </a>
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                @if ($transactions->hasPages())
-                    <div class="border-t border-gray-200 px-6 py-4 dark:border-gray-700">
-                        {{ $transactions->links() }}
+        <div class="flex flex-col divide-y divide-line lg:hidden dark:divide-line-dark">
+            @forelse ($transactions as $transaction)
+                <article class="flex flex-col gap-3 px-4 py-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <a href="{{ route('transactions.show', $transaction) }}" class="font-medium text-ink dark:text-mist">
+                                {{ $transaction->title ?: ($transaction->category->name ?? __('transactions.no_category')) }}
+                            </a>
+                            <p class="mt-1 text-sm text-muted dark:text-haze">
+                                {{ $transaction->transaction_date->format('d/m/Y') }}
+                                · {{ $transaction->account->name ?? '-' }}
+                            </p>
+                            <p class="mt-1 text-sm text-slateblue dark:text-haze">
+                                {{ $transaction->description ?: '-' }}
+                            </p>
+                        </div>
+                        <p class="shrink-0 text-sm font-semibold tabular-nums">
+                            @if ($transaction->category && $transaction->category->type === 'income')
+                                <span class="text-income-text dark:text-income-bright">+ {{ \App\Support\Rupiah::format($transaction->amount) }}</span>
+                            @else
+                                <span class="text-expense-text dark:text-expense-bright">- {{ \App\Support\Rupiah::format($transaction->amount) }}</span>
+                            @endif
+                        </p>
                     </div>
-                @endif
-            </div>
+                    <div class="flex items-center gap-4">
+                        <a href="{{ route('transactions.show', $transaction) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-accent-soft">{{ __('transactions.view') }}</a>
+                        <a href="{{ route('transactions.edit', $transaction) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-accent-soft">{{ __('transactions.edit') }}</a>
+                        <form method="POST" action="{{ route('transactions.destroy', $transaction) }}" onsubmit="return confirm(@js(__('transactions.confirm_delete')));">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="inline-flex min-h-11 items-center text-sm font-medium text-expense-text dark:text-expense-bright">{{ __('transactions.delete') }}</button>
+                        </form>
+                    </div>
+                </article>
+            @empty
+                <x-empty-state :title="__('transactions.empty')" :href="route('transactions.create')" :action="__('transactions.empty_action')" />
+            @endforelse
         </div>
-    </div>
+
+        <div class="hidden lg:block">
+            <table class="w-full text-left text-sm">
+                <thead class="text-xs font-medium uppercase tracking-wide text-muted dark:text-haze">
+                    <tr>
+                        <th class="px-5 py-3 font-medium">{{ __('transactions.sort_date') }}</th>
+                        <th class="px-5 py-3 font-medium">{{ __('transactions.category') }}</th>
+                        <th class="px-5 py-3 font-medium">{{ __('transactions.account') }}</th>
+                        <th class="px-5 py-3 font-medium">{{ __('transactions.description') }}</th>
+                        <th class="px-5 py-3 text-right font-medium">{{ __('transactions.amount') }}</th>
+                        <th class="px-5 py-3 text-right font-medium">{{ __('transactions.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-line dark:divide-line-dark">
+                    @forelse ($transactions as $transaction)
+                        <tr>
+                            <td class="whitespace-nowrap px-5 py-4 text-slateblue dark:text-haze">
+                                {{ $transaction->transaction_date->format('d/m/Y') }}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4 font-medium text-ink dark:text-mist">
+                                <a href="{{ route('transactions.show', $transaction) }}">{{ $transaction->title ?: ($transaction->category->name ?? __('transactions.no_category')) }}</a>
+                                @if ($transaction->title)
+                                    <p class="mt-1 text-xs font-normal text-muted dark:text-haze">{{ $transaction->category->name ?? __('transactions.no_category') }}</p>
+                                @endif
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4 text-slateblue dark:text-haze">
+                                {{ $transaction->account->name ?? '-' }}
+                            </td>
+                            <td class="px-5 py-4 text-slateblue dark:text-haze">
+                                {{ $transaction->description ?: '-' }}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4 text-right font-semibold tabular-nums">
+                                @if ($transaction->category && $transaction->category->type === 'income')
+                                    <span class="text-income-text dark:text-income-bright">+ {{ \App\Support\Rupiah::format($transaction->amount) }}</span>
+                                @else
+                                    <span class="text-expense-text dark:text-expense-bright">- {{ \App\Support\Rupiah::format($transaction->amount) }}</span>
+                                @endif
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4">
+                                <div class="flex items-center justify-end gap-4">
+                                    <a href="{{ route('transactions.edit', $transaction) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-accent-soft">{{ __('transactions.edit') }}</a>
+                                    <form method="POST" action="{{ route('transactions.destroy', $transaction) }}" onsubmit="return confirm(@js(__('transactions.confirm_delete')));">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="inline-flex min-h-11 items-center text-sm font-medium text-expense-text dark:text-expense-bright">{{ __('transactions.delete') }}</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6">
+                                <x-empty-state :title="__('transactions.empty')" :href="route('transactions.create')" :action="__('transactions.empty_action')" />
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if ($transactions->hasPages())
+            <div class="border-t border-line px-5 py-4 dark:border-line-dark">
+                {{ $transactions->links() }}
+            </div>
+        @endif
+    </x-card>
 </x-app-layout>

@@ -37,6 +37,13 @@ class TransactionFactory extends Factory
                     ->where('is_active', true)
                     ->value('id');
             }
+
+            if ($transaction->account_id === null) {
+                $transaction->account_id = $transaction->user
+                    ->accounts()
+                    ->orderBy('id')
+                    ->value('id');
+            }
         });
     }
 }
