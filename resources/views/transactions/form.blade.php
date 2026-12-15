@@ -25,6 +25,10 @@
                     <option value="" disabled>Belum ada kategori</option>
                 @endforelse
             </select>
+            <p id="no_category_notice" class="mt-2 hidden text-sm text-amber-600 dark:text-amber-400">
+                Tidak ada kategori aktif untuk jenis transaksi ini.
+                <a href="{{ route('categories.index') }}" class="font-medium underline hover:text-amber-500">Kelola kategori</a>
+            </p>
             <x-input-error class="mt-2" :messages="$errors->get('category_id')" />
         </div>
 
@@ -59,6 +63,7 @@
     (() => {
         const typeInput = document.getElementById('transaction_type');
         const categoryInput = document.getElementById('category_id');
+        const noCategoryNotice = document.getElementById('no_category_notice');
 
         if (!typeInput || !categoryInput) {
             return;
@@ -67,16 +72,25 @@
         const syncCategories = () => {
             const selectedType = typeInput.value;
             let selectionStillValid = false;
+            let matchingCount = 0;
 
             Array.from(categoryInput.options).forEach((option) => {
                 const matches = option.dataset.type === selectedType;
                 option.hidden = !matches;
                 option.disabled = !matches;
 
+                if (matches) {
+                    matchingCount++;
+                }
+
                 if (matches && option.value === categoryInput.value) {
                     selectionStillValid = true;
                 }
             });
+
+            if (noCategoryNotice) {
+                noCategoryNotice.classList.toggle('hidden', matchingCount > 0);
+            }
 
             if (selectionStillValid) {
                 return;

@@ -1,6 +1,7 @@
 
 <?php
 
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TransactionController;
@@ -16,6 +17,10 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 
 Route::middleware('auth')->group(function () {
     Route::resource('transactions', TransactionController::class)->except(['show']);
+
+    Route::resource('categories', CategoryController::class)->except(['show']);
+    Route::patch('categories/{category}/toggle', [CategoryController::class, 'toggle'])
+        ->name('categories.toggle');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
 
