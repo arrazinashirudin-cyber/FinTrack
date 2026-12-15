@@ -6,7 +6,7 @@
                 Dashboard FinTrack
             </h2>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Ringkasan kondisi keuanganmu
+                Ringkasan kondisi keuanganmu ({{ $currentPeriodLabel ?? now('Asia/Jakarta')->locale('id')->translatedFormat('F Y') }})
             </p>
         </div>
     </x-slot>
@@ -26,7 +26,7 @@
                             </p>
 
                             <h3 class="mt-3 text-2xl font-bold text-green-600 dark:text-green-400">
-                                Rp {{ number_format($income, 0, ',', '.') }}
+                                {{ \App\Support\Rupiah::format($income) }}
                             </h3>
                         </div>
 
@@ -49,7 +49,7 @@
                             </p>
 
                             <h3 class="mt-3 text-2xl font-bold text-red-600 dark:text-red-400">
-                                Rp {{ number_format($expense, 0, ',', '.') }}
+                                {{ \App\Support\Rupiah::format($expense) }}
                             </h3>
                         </div>
 
@@ -72,7 +72,7 @@
                             </p>
 
                             <h3 class="mt-3 text-2xl font-bold text-blue-600 dark:text-blue-400">
-                                Rp {{ number_format($balance, 0, ',', '.') }}
+                                {{ \App\Support\Rupiah::format($balance) }}
                             </h3>
                         </div>
 
@@ -158,11 +158,11 @@
 
                                         @if ($transaction->category && $transaction->category->type === 'income')
                                             <span class="text-green-600 dark:text-green-400">
-                                                + Rp {{ number_format($transaction->amount, 0, ',', '.') }}
+                                                + {{ \App\Support\Rupiah::format($transaction->amount) }}
                                             </span>
                                         @else
                                             <span class="text-red-600 dark:text-red-400">
-                                                - Rp {{ number_format($transaction->amount, 0, ',', '.') }}
+                                                - {{ \App\Support\Rupiah::format($transaction->amount) }}
                                             </span>
                                         @endif
 

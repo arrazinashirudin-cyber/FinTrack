@@ -37,7 +37,7 @@ class TransactionController extends Controller
         return view('transactions.create', [
             'categories' => $this->availableCategories($this->currentUser($request)),
             'transaction' => new Transaction([
-                'transaction_date' => now()->toDateString(),
+                'transaction_date' => now('Asia/Jakarta')->toDateString(),
             ]),
             'selectedType' => old('type', 'expense'),
         ]);

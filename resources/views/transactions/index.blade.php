@@ -51,11 +51,11 @@
                                     <td class="whitespace-nowrap px-6 py-4 text-right font-semibold">
                                         @if ($transaction->category && $transaction->category->type === 'income')
                                             <span class="text-green-600 dark:text-green-400">
-                                                + Rp {{ number_format($transaction->amount, 0, ',', '.') }}
+                                                + {{ \App\Support\Rupiah::format($transaction->amount) }}
                                             </span>
                                         @else
                                             <span class="text-red-600 dark:text-red-400">
-                                                - Rp {{ number_format($transaction->amount, 0, ',', '.') }}
+                                                - {{ \App\Support\Rupiah::format($transaction->amount) }}
                                             </span>
                                         @endif
                                     </td>
