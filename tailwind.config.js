@@ -21,7 +21,7 @@ export default {
                 silver: '#8299B8',
                 accent: {
                     DEFAULT: '#477DE0',
-                    soft: '#6B9AF0',
+                    soft: '#D7DCE4',
                     muted: '#EBF1FA',
                     ink: '#18294A',
                     text: '#2A56B0',
@@ -29,13 +29,13 @@ export default {
                 muted: '#5C6778',
                 line: {
                     DEFAULT: '#E2E5EA',
-                    dark: '#343B45',
+                    dark: '#23272F',
                 },
-                night: '#15191F',
-                panel: '#20252D',
-                elevated: '#272E38',
-                mist: '#F0F2F5',
-                haze: '#A7B0BC',
+                night: '#0A0B0D',
+                panel: '#121417',
+                elevated: '#1A1D22',
+                mist: '#F4F5F7',
+                haze: '#8E95A2',
                 income: {
                     DEFAULT: '#269B68',
                     text: '#1F7A52',

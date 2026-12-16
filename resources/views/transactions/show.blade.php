@@ -14,16 +14,16 @@
     </x-slot>
 
     <div class="flex flex-col gap-6">
-        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:border-line-dark dark:bg-panel dark:text-mist">
-            <p class="text-xs font-medium text-silver">{{ __('transactions.amount') }}</p>
+        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:rounded-none dark:border-x-0 dark:border-t-0 dark:border-b dark:border-line-dark dark:bg-transparent dark:px-0 dark:pb-6 dark:pt-1 dark:text-mist">
+            <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('transactions.amount') }}</p>
             <p @class([
                 'mt-2 text-3xl font-semibold tracking-tight tabular-nums',
-                'text-income-bright' => $transaction->category?->type === 'income',
-                'text-expense-bright' => $transaction->category?->type !== 'income',
+                'text-income-bright dark:text-[#2ECC85]' => $transaction->category?->type === 'income',
+                'text-expense-bright dark:text-[#E85D5D]' => $transaction->category?->type !== 'income',
             ])>
                 {{ $transaction->category?->type === 'income' ? '+' : '-' }} {{ \App\Support\Rupiah::format($transaction->amount) }}
             </p>
-            <p class="mt-2 text-sm text-silver">{{ $transaction->category?->type === 'income' ? __('transactions.income') : __('transactions.expense') }}</p>
+            <p class="mt-2 text-sm text-silver dark:text-haze">{{ $transaction->category?->type === 'income' ? __('transactions.income') : __('transactions.expense') }}</p>
         </article>
 
         <x-card class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">

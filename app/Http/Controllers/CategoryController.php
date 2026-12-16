@@ -56,7 +56,7 @@ class CategoryController extends Controller
 
         return redirect()
             ->route('categories.index')
-            ->with('success', 'Kategori berhasil ditambahkan.');
+            ->with('success', __('categories.created'));
     }
 
     public function edit(Category $category): View
@@ -78,7 +78,7 @@ class CategoryController extends Controller
 
         return redirect()
             ->route('categories.index')
-            ->with('success', 'Kategori berhasil diperbarui.');
+            ->with('success', __('categories.updated'));
     }
 
     public function toggle(Category $category): RedirectResponse
@@ -94,8 +94,8 @@ class CategoryController extends Controller
         return redirect()
             ->route('categories.index')
             ->with('success', $isActive
-                ? 'Kategori berhasil diaktifkan kembali.'
-                : 'Kategori berhasil dinonaktifkan.');
+                ? __('categories.activated')
+                : __('categories.deactivated'));
     }
 
     public function destroy(Category $category): RedirectResponse
@@ -105,7 +105,7 @@ class CategoryController extends Controller
         if ($category->transactions()->exists()) {
             return redirect()
                 ->route('categories.index')
-                ->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh transaksi. Nonaktifkan kategori jika tidak ingin menggunakannya lagi.');
+                ->with('error', __('categories.in_use'));
         }
 
         if ($category->budgets()->exists()) {
@@ -119,12 +119,12 @@ class CategoryController extends Controller
         } catch (QueryException) {
             return redirect()
                 ->route('categories.index')
-                ->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh transaksi. Nonaktifkan kategori jika tidak ingin menggunakannya lagi.');
+                ->with('error', __('categories.in_use'));
         }
 
         return redirect()
             ->route('categories.index')
-            ->with('success', 'Kategori berhasil dihapus.');
+            ->with('success', __('categories.deleted'));
     }
 
     private function currentUser(Request $request): User

@@ -58,13 +58,13 @@
 
         <div class="flex flex-col gap-1">
             <x-input-label for="transaction_date" :value="__('transactions.date')" />
-            <x-text-input id="transaction_date" name="transaction_date" type="date" :value="old('transaction_date', optional($transaction->transaction_date)->format('Y-m-d'))" required />
+            <x-text-input id="transaction_date" name="transaction_date" type="date" min="2000-01-01" :value="old('transaction_date', optional($transaction->transaction_date)->format('Y-m-d'))" required />
             <x-input-error :messages="$errors->get('transaction_date')" />
         </div>
 
         <div class="flex flex-col gap-1">
             <x-input-label for="description" :value="__('transactions.description')" />
-            <textarea id="description" name="description" rows="3" class="block w-full min-h-11 rounded-md border-line bg-surface px-3 py-2 text-base text-ink shadow-none focus:border-accent focus:ring-accent dark:border-line-dark dark:bg-elevated dark:text-mist dark:focus:border-accent-soft dark:focus:ring-accent-soft">{{ old('description', $transaction->description) }}</textarea>
+            <textarea id="description" name="description" rows="3" class="block w-full min-h-11 rounded-md border-line bg-surface px-3 py-2 text-base text-ink shadow-none focus:border-accent focus:ring-accent dark:rounded-[6px] dark:border-line-dark dark:bg-[#0E1013] dark:text-mist dark:focus:border-[#6C7484] dark:focus:ring-[#6C7484]/25">{{ old('description', $transaction->description) }}</textarea>
             <x-input-error :messages="$errors->get('description')" />
         </div>
 

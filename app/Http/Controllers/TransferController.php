@@ -20,10 +20,21 @@ class TransferController extends Controller
         Gate::authorize('viewAny', Transfer::class);
 
         $user = $this->currentUser($request);
-        $filters = $request->validate([
+
+        $rules = [
             'q' => ['nullable', 'string', 'max:100'],
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date'],
+            'account_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date', 'after_or_equal:2000-01-01'],
+            'to' => ['nullable', 'date', 'after_or_equal:2000-01-01'],
+        ];
+
+        if ($request->filled('from') && $request->filled('to')) {
+            $rules['to'][] = 'after_or_equal:from';
+        }
+
+        $filters = $request->validate($rules, [
+            'from.after_or_equal' => __('transfers.validation.date_min'),
+            'to.after_or_equal' => __('transfers.validation.date_min'),
         ]);
 
         $search = trim((string) ($filters['q'] ?? ''));
@@ -31,12 +42,20 @@ class TransferController extends Controller
 
         $transfers = $user->transfers()
             ->with(['fromAccount', 'toAccount'])
+            ->when($filters['account_id'] ?? null, function ($query, $accountId): void {
+                $query->where(function ($query) use ($accountId): void {
+                    $query->where('from_account_id', $accountId)
+                        ->orWhere('to_account_id', $accountId);
+                });
+            })
             ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('transfer_date', '>=', $from))
             ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('transfer_date', '<=', $to))
-            ->when($like, function ($query) use ($like): void {
-                $query->where(function ($query) use ($like): void {
+            ->when($like, function ($query) use ($like, $user): void {
+                $query->where(function ($query) use ($like, $user): void {
                     $query->where('title', 'like', $like)
-                        ->orWhere('description', 'like', $like);
+                        ->orWhere('description', 'like', $like)
+                        ->orWhereHas('fromAccount', fn ($account) => $account->where('user_id', $user->id)->where('name', 'like', $like))
+                        ->orWhereHas('toAccount', fn ($account) => $account->where('user_id', $user->id)->where('name', 'like', $like));
                 });
             })
             ->orderByDesc('transfer_date')
@@ -46,8 +65,11 @@ class TransferController extends Controller
 
         return view('transfers.index', [
             'transfers' => $transfers,
+            'accounts' => $user->accounts()->orderBy('name')->get(['id', 'name']),
+            'hasActiveFilters' => $search !== '' || ! empty($filters['account_id'] ?? null) || ! empty($filters['from'] ?? null) || ! empty($filters['to'] ?? null),
             'filters' => [
                 'q' => $filters['q'] ?? '',
+                'account_id' => (string) ($filters['account_id'] ?? ''),
                 'from' => $filters['from'] ?? '',
                 'to' => $filters['to'] ?? '',
             ],

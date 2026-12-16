@@ -5,9 +5,6 @@
                 <h2 class="text-2xl font-semibold tracking-tight text-ink dark:text-mist">
                     {{ __('accounts.index_title') }}
                 </h2>
-                <p class="mt-1 text-sm text-muted dark:text-haze">
-                    {{ __('accounts.index_subtitle') }}
-                </p>
             </div>
 
             <x-button :href="route('accounts.create')">
@@ -18,15 +15,15 @@
     </x-slot>
 
     <div class="flex flex-col gap-6">
-        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:border-line-dark dark:bg-panel dark:text-mist">
-            <p class="text-xs font-medium text-silver">{{ __('accounts.total_active') }}</p>
+        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:rounded-none dark:border-x-0 dark:border-t-0 dark:border-b dark:border-line-dark dark:bg-transparent dark:px-0 dark:pb-6 dark:pt-1 dark:text-mist">
+            <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('accounts.total_active') }}</p>
             @php
                 $totalCents = \App\Support\Rupiah::toCents($activeTotal);
             @endphp
             <p @class([
-                'mt-2 text-3xl font-semibold tracking-tight tabular-nums',
-                'text-income-bright' => $totalCents > 0,
-                'text-expense-bright' => $totalCents < 0,
+                'mt-2 text-3xl font-semibold tracking-tight tabular-nums dark:text-[2rem]',
+                'text-income-bright dark:text-[#2ECC85]' => $totalCents > 0,
+                'text-expense-bright dark:text-[#E85D5D]' => $totalCents < 0,
             ])>
                 {{ \App\Support\Rupiah::format($activeTotal) }}
             </p>
@@ -64,7 +61,7 @@
 
             <div class="hidden lg:block">
                 <table class="w-full text-left text-sm">
-                    <thead class="text-xs font-medium uppercase tracking-wide text-muted dark:text-haze">
+                    <thead class="text-xs font-medium uppercase tracking-wide text-muted dark:border-b dark:border-line-dark dark:bg-[#0E1013] dark:text-[11px] dark:tracking-[0.08em] dark:text-haze">
                         <tr>
                             <th class="px-5 py-3 font-medium">{{ __('accounts.name') }}</th>
                             <th class="px-5 py-3 font-medium">{{ __('accounts.type') }}</th>
@@ -79,7 +76,7 @@
                                 $balance = $balances[$account->id] ?? '0.00';
                                 $cents = \App\Support\Rupiah::toCents($balance);
                             @endphp
-                            <tr>
+                            <tr class="dark:hover:bg-[#171A1F] dark:transition-colors">
                                 <td class="whitespace-nowrap px-5 py-4 font-medium text-ink dark:text-mist">
                                     <a href="{{ route('accounts.show', $account) }}">{{ $account->name }}</a>
                                 </td>

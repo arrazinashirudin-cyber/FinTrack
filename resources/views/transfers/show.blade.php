@@ -10,9 +10,9 @@
     </x-slot>
 
     <div class="flex flex-col gap-6">
-        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:border-line-dark dark:bg-panel dark:text-mist">
-            <p class="text-xs font-medium text-silver">{{ __('transfers.amount') }}</p>
-            <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{{ \App\Support\Rupiah::format($transfer->amount) }}</p>
+        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:rounded-none dark:border-x-0 dark:border-t-0 dark:border-b dark:border-line-dark dark:bg-transparent dark:px-0 dark:pb-6 dark:pt-1 dark:text-mist">
+            <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('transfers.amount') }}</p>
+            <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums dark:text-[2rem]">{{ \App\Support\Rupiah::format($transfer->amount) }}</p>
         </article>
 
         <x-card class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">

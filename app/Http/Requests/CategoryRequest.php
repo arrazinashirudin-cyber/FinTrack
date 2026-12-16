@@ -58,11 +58,11 @@ class CategoryRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'type.required' => 'Jenis kategori wajib dipilih.',
-            'type.in' => 'Jenis kategori harus pemasukan atau pengeluaran.',
-            'name.required' => 'Nama kategori wajib diisi.',
-            'name.string' => 'Nama kategori harus berupa teks.',
-            'name.max' => 'Nama kategori maksimal 100 karakter.',
+            'type.required' => __('categories.validation.type_required'),
+            'type.in' => __('categories.validation.type_in'),
+            'name.required' => __('categories.validation.name_required'),
+            'name.string' => __('categories.validation.name_string'),
+            'name.max' => __('categories.validation.name_max'),
         ];
     }
 
@@ -88,7 +88,7 @@ class CategoryRequest extends FormRequest
                 ->contains(fn (Category $existing): bool => mb_strtolower(trim($existing->name)) === $normalized);
 
             if ($exists) {
-                $fail('Nama kategori sudah ada untuk jenis transaksi ini.');
+                $fail(__('categories.validation.name_unique'));
             }
         };
     }

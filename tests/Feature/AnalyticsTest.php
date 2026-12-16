@@ -360,6 +360,7 @@ test('analytics renders english copy', function () {
     app()->setLocale('en');
 
     $user = User::factory()->create();
+    $user->update(['locale' => 'en']);
 
     $this->actingAs($user)
         ->get(route('analytics.index'))

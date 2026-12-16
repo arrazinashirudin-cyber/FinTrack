@@ -75,6 +75,7 @@ return [
         'opening_between' => 'The opening balance is too large.',
         'date_required' => 'The opening balance date is required.',
         'date_date' => 'The opening balance date is invalid.',
+        'date_min' => 'The earliest allowed opening balance date is January 1, 2000.',
         'archived' => 'An archived account cannot be used for a new transaction or transfer.',
     ],
 ];

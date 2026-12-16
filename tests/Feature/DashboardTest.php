@@ -30,6 +30,7 @@ test('dashboard calculates only current month income, expense, and balance for t
     $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
 
     $user = User::factory()->create();
+    $user->accounts()->first()->update(['opening_balance_date' => '2026-11-01']);
     $other = User::factory()->create();
 
     $income = $user->categories()->where('type', 'income')->first();
@@ -96,6 +97,7 @@ test('dashboard displays negative net balance accurately when monthly expense ex
     $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
 
     $user = User::factory()->create();
+    $user->accounts()->first()->update(['opening_balance_date' => '2026-11-01']);
     $income = $user->categories()->where('type', 'income')->first();
     $expense = $user->categories()->where('type', 'expense')->first();
 

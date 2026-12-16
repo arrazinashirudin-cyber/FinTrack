@@ -295,6 +295,7 @@ test('archives an extra account and blocks it from new transactions and transfer
 
 test('renders the account pages in English when the locale is English', function () {
     $user = User::factory()->create();
+    $user->update(['locale' => 'en']);
     app()->setLocale('en');
 
     $this->actingAs($user)

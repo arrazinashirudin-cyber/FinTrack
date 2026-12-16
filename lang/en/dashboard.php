@@ -46,10 +46,13 @@ return [
     'amount' => 'Amount',
     'from_account' => 'From',
     'to_account' => 'To',
+    'categories_label' => 'Categories',
+    'share_label' => 'Share',
     'validation' => [
         'from_required' => 'The start date is required.',
         'to_required' => 'The end date is required.',
         'date' => 'The date is invalid.',
+        'date_min' => 'The earliest allowed date is January 1, 2000.',
         'order' => 'The end date must be on or after the start date.',
     ],
 ];

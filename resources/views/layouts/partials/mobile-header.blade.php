@@ -8,15 +8,15 @@
     }
 @endphp
 
-<header class="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-line bg-canvas px-4 py-2 dark:border-line-dark dark:bg-panel md:hidden">
-    <x-brand :href="route('dashboard')" compact />
+<header class="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-line bg-canvas px-4 py-2 dark:border-line-dark dark:bg-[#0D0F12] md:hidden">
+    <x-brand :href="route('dashboard')" mark-only />
 
     <div class="flex shrink-0 items-center gap-2">
         <x-theme-switcher />
 
         <x-dropdown align="right" width="48">
             <x-slot name="trigger">
-                <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-accent-muted text-xs font-semibold text-ink dark:border-line-dark dark:bg-elevated dark:text-mist" aria-label="Menu akun">
+                <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-accent-muted text-xs font-semibold text-ink dark:border-[#2C313A] dark:bg-elevated dark:text-mist" aria-label="{{ __('common.account_menu') }}">
                     {{ $initials }}
                 </button>
             </x-slot>
@@ -27,12 +27,12 @@
                     <p class="truncate text-xs text-muted dark:text-haze">{{ Auth::user()->email }}</p>
                 </div>
                 <x-dropdown-link :href="route('profile.edit')">
-                    {{ __('Profile') }}
+                    {{ __('profile.nav') }}
                 </x-dropdown-link>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <x-dropdown-link :href="route('logout')" onclick="event.preventDefault(); this.closest('form').submit();">
-                        {{ __('Log Out') }}
+                        {{ __('auth.logout') }}
                     </x-dropdown-link>
                 </form>
             </x-slot>

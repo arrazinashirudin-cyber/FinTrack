@@ -114,7 +114,7 @@ class AnalyticsController extends Controller
         ];
 
         if ($period === 'custom') {
-            $rules['from'] = ['required', 'date'];
+            $rules['from'] = ['required', 'date', 'after_or_equal:2000-01-01'];
             $rules['to'] = ['required', 'date', 'after_or_equal:from'];
         }
 
@@ -133,6 +133,7 @@ class AnalyticsController extends Controller
             'category_id.exists' => __('analytics.validation.category'),
             'from.required' => __('analytics.validation.from_required'),
             'from.date' => __('analytics.validation.date'),
+            'from.after_or_equal' => __('analytics.validation.date_min'),
             'to.required' => __('analytics.validation.to_required'),
             'to.date' => __('analytics.validation.date'),
             'to.after_or_equal' => __('analytics.validation.order'),

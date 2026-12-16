@@ -19,6 +19,8 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+Route::patch('/locale', [ProfileController::class, 'updateLocale'])->name('locale.update');
+
 Route::middleware('auth')->group(function () {
     Route::resource('accounts', AccountController::class)->except(['destroy']);
     Route::patch('accounts/{account}/archive', [AccountController::class, 'archive'])->name('accounts.archive');
@@ -37,6 +39,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
 
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::post('/profile/upload-photo', [ProfileController::class, 'uploadPhoto'])->name('profile.uploadPhoto');
+    Route::post('/profile/delete-photo', [ProfileController::class, 'deletePhoto'])->name('profile.deletePhoto');
 
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });

@@ -1,6 +1,6 @@
-<article class="flex flex-col gap-3 rounded-md border border-line p-4 dark:border-line-dark">
+<article class="flex flex-col gap-3 rounded-md border border-line p-4 dark:rounded-[6px] dark:border-line-dark dark:bg-[#0E1013]">
     <div class="flex items-start justify-between gap-3">
-        <a href="{{ route('budgets.show', $row['budget']) }}" class="font-medium text-ink hover:text-accent-text dark:text-mist dark:hover:text-accent-soft">
+        <a href="{{ route('budgets.show', $row['budget']) }}" class="font-medium text-ink hover:text-accent-text dark:text-mist dark:hover:text-white">
             {{ $row['budget']->category->name }}
         </a>
         <span class="text-sm font-semibold tabular-nums text-ink dark:text-mist">

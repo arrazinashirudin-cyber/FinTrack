@@ -3,13 +3,13 @@
 use App\Models\User;
 
 test('guest pages render the FinTrack shell and theme boot script', function () {
-    $response = $this->get(route('login'));
+    $response = $this->withSession(['locale' => 'en'])->get(route('login'));
 
     $response->assertOk();
     $response->assertSee('FinTrack', false);
     $response->assertSee('Your Money, Clearly.', false);
     $response->assertSee('fintrack-theme', false);
-    $response->assertSee(__('Log in'), false);
+    $response->assertSee('Log in', false);
     $response->assertDontSee(route('transactions.index'), false);
 });
 

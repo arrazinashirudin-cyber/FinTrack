@@ -63,6 +63,7 @@ return [
         'from_required' => 'The start date is required.',
         'to_required' => 'The end date is required.',
         'date' => 'The date is not valid.',
+        'date_min' => 'The earliest allowed date is January 1, 2000.',
         'order' => 'The end date must be on or after the start date.',
     ],
 ];

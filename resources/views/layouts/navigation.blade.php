@@ -6,7 +6,7 @@
         ['href' => route('transfers.index'), 'active' => request()->routeIs('transfers.*'), 'label' => __('transfers.nav'), 'icon' => 'transfer'],
         ['href' => route('analytics.index'), 'active' => request()->routeIs('analytics.*'), 'label' => __('analytics.nav'), 'icon' => 'chart'],
         ['href' => route('budgets.index'), 'active' => request()->routeIs('budgets.*'), 'label' => __('budgets.nav'), 'icon' => 'budget'],
-        ['href' => route('categories.index'), 'active' => request()->routeIs('categories.*'), 'label' => 'Kategori', 'icon' => 'tags'],
+        ['href' => route('categories.index'), 'active' => request()->routeIs('categories.*'), 'label' => __('categories.nav'), 'icon' => 'tags'],
     ];
 
     $name = trim(Auth::user()->name);
@@ -18,23 +18,23 @@
     }
 @endphp
 
-<aside class="hidden border-line bg-canvas md:flex md:min-h-screen md:flex-col md:border-r dark:border-line-dark dark:bg-panel">
+<aside class="hidden border-line bg-canvas md:flex md:min-h-screen md:flex-col md:border-r dark:border-line-dark dark:bg-[#0D0F12]">
     <div class="px-4 py-5">
-        <x-brand :href="route('dashboard')" />
+        <x-brand :href="route('dashboard')" mark-only />
     </div>
 
-    <nav class="flex flex-1 flex-col gap-1 px-3" aria-label="Navigasi utama">
+    <nav class="flex flex-1 flex-col gap-1 px-3" aria-label="{{ __('common.main_nav') }}">
         @foreach ($navItems as $item)
             <a
                 href="{{ $item['href'] }}"
                 @class([
-                    'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium',
+                    'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium dark:rounded-[6px]',
                     'bg-accent-muted text-ink dark:bg-elevated dark:text-mist' => $item['active'],
-                    'text-slateblue hover:bg-surface dark:text-haze dark:hover:bg-elevated' => ! $item['active'],
+                    'text-slateblue hover:bg-surface dark:text-haze dark:hover:bg-[#15181D] dark:hover:text-mist' => ! $item['active'],
                 ])
                 @if ($item['active']) aria-current="page" @endif
             >
-                <x-icon :name="$item['icon']" @class(['h-5 w-5', 'text-accent-text dark:text-accent-soft' => $item['active']]) />
+                <x-icon :name="$item['icon']" @class(['h-5 w-5', 'text-accent-text dark:text-mist' => $item['active']]) />
                 <span>{{ $item['label'] }}</span>
             </a>
         @endforeach
@@ -44,7 +44,7 @@
         <x-theme-switcher />
 
         <div class="flex items-center gap-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-accent-muted text-xs font-semibold text-ink dark:border-line-dark dark:bg-elevated dark:text-mist">{{ $initials }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-accent-muted text-xs font-semibold text-ink dark:border-[#2C313A] dark:bg-elevated dark:text-mist">{{ $initials }}</span>
             <div class="min-w-0">
                 <p class="truncate text-sm font-medium text-ink dark:text-mist">{{ Auth::user()->name }}</p>
                 <p class="truncate text-xs text-muted dark:text-haze">{{ Auth::user()->email }}</p>
@@ -52,15 +52,15 @@
         </div>
 
         <div class="flex flex-col gap-1">
-            <a href="{{ route('profile.edit') }}" class="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-slateblue hover:bg-surface dark:text-haze dark:hover:bg-elevated">
+            <a href="{{ route('profile.edit') }}" class="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-slateblue hover:bg-surface dark:rounded-[6px] dark:text-haze dark:hover:bg-[#15181D] dark:hover:text-mist">
                 <x-icon name="user" class="h-4 w-4" />
-                {{ __('Profile') }}
+                {{ __('profile.nav') }}
             </a>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button type="submit" class="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-sm font-medium text-slateblue hover:bg-surface dark:text-haze dark:hover:bg-elevated">
+                <button type="submit" class="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-sm font-medium text-slateblue hover:bg-surface dark:rounded-[6px] dark:text-haze dark:hover:bg-[#15181D] dark:hover:text-mist">
                     <x-icon name="logout" class="h-4 w-4" />
-                    {{ __('Log Out') }}
+                    {{ __('auth.logout') }}
                 </button>
             </form>
         </div>

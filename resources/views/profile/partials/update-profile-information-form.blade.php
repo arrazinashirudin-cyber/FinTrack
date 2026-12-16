@@ -1,11 +1,11 @@
 <section>
     <header>
         <h2 class="text-lg font-semibold text-ink dark:text-mist">
-            {{ __('Profile Information') }}
+            {{ __('profile.info_title') }}
         </h2>
 
         <p class="mt-1 text-sm text-muted dark:text-haze">
-            {{ __("Update your account's profile information and email address.") }}
+            {{ __('profile.info_description') }}
         </p>
     </header>
 
@@ -18,29 +18,29 @@
         @method('patch')
 
         <div>
-            <x-input-label for="name" :value="__('Name')" />
+            <x-input-label for="name" :value="__('profile.name')" />
             <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" />
             <x-input-error class="mt-2" :messages="$errors->get('name')" />
         </div>
 
         <div>
-            <x-input-label for="email" :value="__('Email')" />
+            <x-input-label for="email" :value="__('profile.email')" />
             <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>
                     <p class="mt-2 text-sm text-ink dark:text-mist">
-                        {{ __('Your email address is unverified.') }}
+                        {{ __('profile.unverified') }}
 
-                        <button form="send-verification" class="inline-flex min-h-11 items-center rounded-md text-sm text-accent-text underline dark:text-accent-soft">
-                            {{ __('Click here to re-send the verification email.') }}
+                        <button form="send-verification" class="inline-flex min-h-11 items-center rounded-md text-sm text-accent-text underline dark:text-mist">
+                            {{ __('profile.resend_verification') }}
                         </button>
                     </p>
 
                     @if (session('status') === 'verification-link-sent')
                         <p class="mt-2 text-sm font-medium text-income-text dark:text-income-bright">
-                            {{ __('A new verification link has been sent to your email address.') }}
+                            {{ __('profile.verification_sent') }}
                         </p>
                     @endif
                 </div>
@@ -48,7 +48,7 @@
         </div>
 
         <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
+            <x-primary-button>{{ __('profile.save') }}</x-primary-button>
 
             @if (session('status') === 'profile-updated')
                 <p
@@ -57,7 +57,7 @@
                     x-transition
                     x-init="setTimeout(() => show = false, 2000)"
                     class="text-sm text-muted dark:text-haze"
-                >{{ __('Saved.') }}</p>
+                >{{ __('profile.saved') }}</p>
             @endif
         </div>
     </form>

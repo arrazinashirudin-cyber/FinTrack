@@ -6,12 +6,12 @@
                     {{ __('dashboard.title') }}
                 </h2>
                 <p class="mt-1 text-sm text-muted dark:text-haze">
-                    {{ __('dashboard.subtitle') }} ({{ $currentPeriodLabel }})
+                    {{ $currentPeriodLabel }}
                 </p>
             </div>
             <button
                 type="button"
-                class="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-accent-text hover:bg-accent-muted dark:text-accent-soft dark:hover:bg-elevated"
+                class="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-accent-text hover:bg-accent-muted dark:rounded-[6px] dark:text-haze dark:hover:bg-elevated dark:hover:text-mist"
                 x-data="{ hidden: false }"
                 x-init="hidden = window.localStorage.getItem('fintrack-balances-hidden') === '1'"
                 x-on:click="hidden = !hidden; window.localStorage.setItem('fintrack-balances-hidden', hidden ? '1' : '0'); $dispatch('fintrack-balances', hidden)"
@@ -51,11 +51,11 @@
             </div>
             <div class="flex flex-col gap-1" x-show="period === 'custom'" x-cloak>
                 <x-input-label for="from" :value="__('dashboard.from')" />
-                <x-text-input id="from" name="from" type="date" :value="$from" />
+                <x-text-input id="from" name="from" type="date" min="2000-01-01" :value="$from" />
             </div>
             <div class="flex flex-col gap-1" x-show="period === 'custom'" x-cloak>
                 <x-input-label for="to" :value="__('dashboard.to')" />
-                <x-text-input id="to" name="to" type="date" :value="$to" />
+                <x-text-input id="to" name="to" type="date" min="2000-01-01" :value="$to" />
             </div>
             <div class="flex items-end">
                 <x-primary-button x-bind:disabled="submitting">
@@ -65,38 +65,38 @@
             </div>
         </form>
 
-        <article class="flex flex-col gap-4 rounded-lg border border-line bg-ink p-5 text-white dark:border-line-dark dark:bg-panel dark:text-mist">
+        <article class="flex flex-col gap-4 rounded-lg border border-line bg-ink p-5 text-white dark:rounded-none dark:border-x-0 dark:border-t-0 dark:border-b dark:border-line-dark dark:bg-transparent dark:px-0 dark:pb-6 dark:pt-1 dark:text-mist">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <p class="text-xs font-medium text-silver">{{ __('dashboard.total_balance') }}</p>
-                    <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('dashboard.total_balance') }}</p>
+                    <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums dark:text-[2rem] dark:leading-tight">
                         <span x-show="!hidden">{{ \App\Support\Rupiah::format($totalBalance) }}</span>
                         <span x-show="hidden" x-cloak>••••</span>
                     </p>
                 </div>
                 <div class="text-right">
-                    <p class="text-xs font-medium text-silver">{{ __('dashboard.net') }}</p>
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('dashboard.net') }}</p>
                     <p @class([
                         'mt-2 text-xl font-semibold tabular-nums',
-                        'text-income-bright' => \App\Support\Rupiah::toCents($balance) > 0,
-                        'text-expense-bright' => \App\Support\Rupiah::toCents($balance) < 0,
+                        'text-income-bright dark:text-[#2ECC85]' => \App\Support\Rupiah::toCents($balance) > 0,
+                        'text-expense-bright dark:text-[#E85D5D]' => \App\Support\Rupiah::toCents($balance) < 0,
                     ])>
                         <span x-show="!hidden">{{ \App\Support\Rupiah::format($balance) }}</span>
                         <span x-show="hidden" x-cloak>••••</span>
                     </p>
                 </div>
             </div>
-            <div class="grid grid-cols-1 gap-3 border-t border-white/15 pt-4 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-3 border-t border-white/15 pt-4 sm:grid-cols-2 dark:border-line-dark">
                 <div>
-                    <p class="text-xs font-medium text-silver">{{ __('dashboard.income') }}</p>
-                    <p class="mt-1 text-base font-semibold tabular-nums text-income-bright">
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('dashboard.income') }}</p>
+                    <p class="mt-1 text-base font-semibold tabular-nums text-income-bright dark:text-lg dark:text-[#2ECC85]">
                         <span x-show="!hidden">{{ \App\Support\Rupiah::format($income) }}</span>
                         <span x-show="hidden" x-cloak>••••</span>
                     </p>
                 </div>
                 <div>
-                    <p class="text-xs font-medium text-silver">{{ __('dashboard.expense') }}</p>
-                    <p class="mt-1 text-base font-semibold tabular-nums text-expense-bright">
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('dashboard.expense') }}</p>
+                    <p class="mt-1 text-base font-semibold tabular-nums text-expense-bright dark:text-lg dark:text-[#E85D5D]">
                         <span x-show="!hidden">{{ \App\Support\Rupiah::format($expense) }}</span>
                         <span x-show="hidden" x-cloak>••••</span>
                     </p>
@@ -112,7 +112,7 @@
             <div class="flex flex-col divide-y divide-line dark:divide-line-dark">
                 @forelse ($accountOverview as $item)
                     @php $cents = \App\Support\Rupiah::toCents($item['balance']); @endphp
-                    <a href="{{ route('accounts.show', $item['account']) }}" class="flex min-h-11 items-center justify-between gap-3 px-5 py-4">
+                    <a href="{{ route('accounts.show', $item['account']) }}" class="flex min-h-11 items-center justify-between gap-3 px-5 py-4 dark:hover:bg-[#171A1F] dark:transition-colors">
                         <span>
                             <span class="block font-medium text-ink dark:text-mist">{{ $item['account']->name }}</span>
                             <span class="mt-1 block text-xs text-muted dark:text-haze">{{ __('accounts.types.'.$item['account']->type) }}</span>
@@ -140,9 +140,16 @@
                     <p class="mt-1 text-sm text-muted dark:text-haze">{{ __('dashboard.chart_hint') }}</p>
                 </div>
                 @if ($hasFlow)
-                    <div class="flex h-48 items-end gap-6 px-5 py-6" role="img" aria-label="{{ __('dashboard.income') }} {{ \App\Support\Rupiah::format($income) }}, {{ __('dashboard.expense') }} {{ \App\Support\Rupiah::format($expense) }}">
+                    <div class="flex h-48 items-end gap-6 px-5 py-6 dark:hidden" role="group" aria-label="{{ __('dashboard.chart') }}">
                         <div class="flex h-full flex-1 flex-col justify-end gap-2">
-                            <div class="rounded-t-md bg-income" style="height: {{ max($incomePercent, 4) }}%"></div>
+                            <button type="button" class="group relative block w-full rounded-t-md focus:outline-none focus:ring-2 focus:ring-accent" style="height: {{ max($incomePercent, 4) }}%" aria-label="{{ __('dashboard.income') }}">
+                                <span class="block h-full rounded-t-md bg-income"></span>
+                                <span aria-hidden="true" class="pointer-events-none absolute bottom-full left-0 z-20 mb-2 w-max max-w-[12rem] whitespace-normal rounded-md bg-ink px-3 py-2 text-center text-xs font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                    {{ __('dashboard.income') }}:
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($income) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </span>
+                            </button>
                             <p class="text-xs font-medium text-income-text dark:text-income-bright">{{ __('dashboard.income') }}</p>
                             <p class="text-sm font-semibold tabular-nums text-ink dark:text-mist">
                                 <span x-show="!hidden">{{ \App\Support\Rupiah::format($income) }}</span>
@@ -150,12 +157,91 @@
                             </p>
                         </div>
                         <div class="flex h-full flex-1 flex-col justify-end gap-2">
-                            <div class="rounded-t-md bg-expense" style="height: {{ max($expensePercent, 4) }}%"></div>
+                            <button type="button" class="group relative block w-full rounded-t-md focus:outline-none focus:ring-2 focus:ring-accent" style="height: {{ max($expensePercent, 4) }}%" aria-label="{{ __('dashboard.expense') }}">
+                                <span class="block h-full rounded-t-md bg-expense"></span>
+                                <span aria-hidden="true" class="pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[12rem] whitespace-normal rounded-md bg-ink px-3 py-2 text-center text-xs font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                    {{ __('dashboard.expense') }}:
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($expense) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </span>
+                            </button>
                             <p class="text-xs font-medium text-expense-text dark:text-expense-bright">{{ __('dashboard.expense') }}</p>
                             <p class="text-sm font-semibold tabular-nums text-ink dark:text-mist">
                                 <span x-show="!hidden">{{ \App\Support\Rupiah::format($expense) }}</span>
                                 <span x-show="hidden" x-cloak>••••</span>
                             </p>
+                        </div>
+                    </div>
+
+                    <div class="hidden px-5 py-5 dark:block" role="group" aria-label="{{ __('dashboard.chart') }}">
+                        @php
+                            $incomeY = 82 - (max($incomePercent, 4) * 0.68);
+                            $expenseY = 82 - (max($expensePercent, 4) * 0.68);
+                        @endphp
+                        <div class="relative">
+                            <svg viewBox="0 0 320 96" class="w-full overflow-visible" aria-hidden="true">
+                                <line x1="0" y1="14" x2="320" y2="14" stroke="#23272F" stroke-width="1" />
+                                <line x1="0" y1="48" x2="320" y2="48" stroke="#23272F" stroke-width="1" />
+                                <line x1="0" y1="82" x2="320" y2="82" stroke="#2F343E" stroke-width="1" />
+                                <polyline fill="none" stroke="#2ECC85" stroke-width="2" stroke-linejoin="miter" points="16,82 160,{{ $incomeY }} 304,{{ $incomeY }}" />
+                                <circle cx="16" cy="82" r="2.5" fill="#2ECC85" />
+                                <circle cx="160" cy="{{ $incomeY }}" r="3" fill="#2ECC85" />
+                                <circle cx="304" cy="{{ $incomeY }}" r="3" fill="#2ECC85" />
+                                <polyline fill="none" stroke="#E85D5D" stroke-width="2" stroke-linejoin="miter" points="16,82 160,{{ $expenseY }} 304,{{ $expenseY }}" />
+                                <circle cx="16" cy="82" r="2.5" fill="#E85D5D" />
+                                <circle cx="160" cy="{{ $expenseY }}" r="3" fill="#E85D5D" />
+                                <circle cx="304" cy="{{ $expenseY }}" r="3" fill="#E85D5D" />
+                            </svg>
+                            <button type="button" class="group absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full focus:outline-none focus:ring-2 focus:ring-mist" style="left: 50%; top: {{ ($incomeY / 96) * 100 }}%" aria-label="{{ __('dashboard.income') }}">
+                                <span aria-hidden="true" class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 w-max max-w-[12rem] -translate-x-1/2 whitespace-normal rounded-md bg-mist px-3 py-2 text-center text-xs font-medium leading-snug text-night opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                    {{ __('dashboard.income') }}:
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($income) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </span>
+                            </button>
+                            <button type="button" class="group absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full focus:outline-none focus:ring-2 focus:ring-mist" style="left: 95%; top: {{ ($incomeY / 96) * 100 }}%" aria-label="{{ __('dashboard.income') }}">
+                                <span aria-hidden="true" class="pointer-events-none absolute bottom-full right-0 z-20 mb-1 w-max max-w-[12rem] whitespace-normal rounded-md bg-mist px-3 py-2 text-center text-xs font-medium leading-snug text-night opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                    {{ __('dashboard.income') }}:
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($income) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </span>
+                            </button>
+                            <button type="button" class="group absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full focus:outline-none focus:ring-2 focus:ring-mist" style="left: 50%; top: {{ ($expenseY / 96) * 100 }}%" aria-label="{{ __('dashboard.expense') }}">
+                                <span aria-hidden="true" class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 w-max max-w-[12rem] -translate-x-1/2 whitespace-normal rounded-md bg-mist px-3 py-2 text-center text-xs font-medium leading-snug text-night opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                    {{ __('dashboard.expense') }}:
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($expense) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </span>
+                            </button>
+                            <button type="button" class="group absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full focus:outline-none focus:ring-2 focus:ring-mist" style="left: 95%; top: {{ ($expenseY / 96) * 100 }}%" aria-label="{{ __('dashboard.expense') }}">
+                                <span aria-hidden="true" class="pointer-events-none absolute bottom-full right-0 z-20 mb-1 w-max max-w-[12rem] whitespace-normal rounded-md bg-mist px-3 py-2 text-center text-xs font-medium leading-snug text-night opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                    {{ __('dashboard.expense') }}:
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($expense) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </span>
+                            </button>
+                        </div>
+                        <div class="mt-4 grid grid-cols-2 gap-4 border-t border-line-dark pt-4">
+                            <div>
+                                <p class="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.08em] text-haze">
+                                    <span class="inline-block h-2 w-2 rounded-[1px] bg-[#2ECC85]"></span>
+                                    {{ __('dashboard.income') }}
+                                </p>
+                                <p class="mt-1 text-base font-semibold tabular-nums text-[#2ECC85]">
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($income) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </p>
+                            </div>
+                            <div>
+                                <p class="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.08em] text-haze">
+                                    <span class="inline-block h-2 w-2 rounded-[1px] bg-[#E85D5D]"></span>
+                                    {{ __('dashboard.expense') }}
+                                </p>
+                                <p class="mt-1 text-base font-semibold tabular-nums text-[#E85D5D]">
+                                    <span x-show="!hidden">{{ \App\Support\Rupiah::format($expense) }}</span>
+                                    <span x-show="hidden" x-cloak>••••</span>
+                                </p>
+                            </div>
                         </div>
                     </div>
                 @else
@@ -167,7 +253,7 @@
                 <div class="border-b border-line px-5 py-4 dark:border-line-dark">
                     <h3 class="text-base font-semibold text-ink dark:text-mist">{{ __('dashboard.spending') }}</h3>
                 </div>
-                <div class="flex flex-col gap-4 px-5 py-5">
+                <div class="flex flex-col gap-4 px-5 py-5 dark:hidden">
                     @forelse ($spending as $row)
                         <div>
                             <div class="flex items-center justify-between gap-3 text-sm">
@@ -184,6 +270,77 @@
                     @empty
                         <x-empty-state :title="__('dashboard.no_spending')" />
                     @endforelse
+                </div>
+
+                <div class="hidden px-5 py-5 dark:block">
+                    @if (count($spending) === 0)
+                        <x-empty-state :title="__('dashboard.no_spending')" />
+                    @else
+                        @php
+                            $donutPalette = ['#E85D5D', '#F4F5F7', '#A1A7B3', '#646B78', '#424854', '#2C313A'];
+                            $spendingSum = collect($spending)->sum(fn ($r) => max((float) $r->percent, 0.1));
+                            $radius = 46;
+                            $circumference = 2 * pi() * $radius;
+                            $offset = 0;
+                        @endphp
+                        <div class="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+                            <div class="relative h-32 w-32 shrink-0">
+                                <svg viewBox="0 0 120 120" class="h-full w-full -rotate-90" role="img" aria-label="{{ __('dashboard.spending') }}">
+                                    <circle cx="60" cy="60" r="{{ $radius }}" fill="none" stroke="#1A1D22" stroke-width="7" />
+                                    @foreach ($spending as $index => $row)
+                                        @php
+                                            $share = $spendingSum > 0 ? (max((float) $row->percent, 0.1) / $spendingSum) : 0;
+                                            $dash = $share * $circumference;
+                                            $color = $donutPalette[$index % count($donutPalette)];
+                                        @endphp
+                                        <circle
+                                            cx="60"
+                                            cy="60"
+                                            r="{{ $radius }}"
+                                            fill="none"
+                                            stroke="{{ $color }}"
+                                            stroke-width="7"
+                                            stroke-dasharray="{{ number_format($dash, 2, '.', '') }} {{ number_format($circumference, 2, '.', '') }}"
+                                            stroke-dashoffset="{{ number_format(-$offset, 2, '.', '') }}"
+                                            stroke-linecap="butt"
+                                        />
+                                        @php $offset += $dash; @endphp
+                                    @endforeach
+                                </svg>
+                                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                                    <span class="text-lg font-semibold tabular-nums text-mist">{{ count($spending) }}</span>
+                                    <span class="text-xs uppercase tracking-[0.08em] text-haze">{{ __('dashboard.categories_label') }}</span>
+                                </div>
+                            </div>
+
+                            <div class="flex w-full min-w-0 flex-1 flex-col gap-2.5">
+                                @foreach ($spending as $index => $row)
+                                    @php
+                                        $color = $donutPalette[$index % count($donutPalette)];
+                                        $pct = $spendingSum > 0 ? round((max((float) $row->percent, 0) / $spendingSum) * 100) : 0;
+                                    @endphp
+                                    <div class="group relative flex items-center justify-between gap-3 text-sm" tabindex="0" aria-label="{{ $row->name }} {{ $pct }}%">
+                                        <span aria-hidden="true" class="pointer-events-none absolute bottom-full right-0 z-20 mb-2 w-max max-w-[12rem] whitespace-normal rounded-md bg-mist px-3 py-2 text-xs font-medium leading-snug text-night opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                            {{ $row->name }} · {{ $pct }}% ·
+                                            <span x-show="!hidden">{{ \App\Support\Rupiah::format($row->total) }}</span>
+                                            <span x-show="hidden" x-cloak>••••</span>
+                                        </span>
+                                        <div class="flex min-w-0 items-center gap-2.5">
+                                            <span class="h-2.5 w-2.5 shrink-0 rounded-[2px]" style="background-color: {{ $color }}"></span>
+                                            <span class="truncate font-medium text-mist">{{ $row->name }}</span>
+                                        </div>
+                                        <div class="flex shrink-0 items-center gap-3 tabular-nums">
+                                            <span class="text-xs text-haze">{{ $pct }}%</span>
+                                            <span class="font-medium text-[#E85D5D]">
+                                                <span x-show="!hidden">{{ \App\Support\Rupiah::format($row->total) }}</span>
+                                                <span x-show="hidden" x-cloak>••••</span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </x-card>
         </div>
@@ -218,7 +375,7 @@
             </div>
             <div class="hidden lg:block">
                 <table class="w-full text-left text-sm">
-                    <thead class="text-xs font-medium uppercase tracking-wide text-muted dark:text-haze">
+                    <thead class="text-xs font-medium uppercase tracking-wide text-muted dark:border-b dark:border-line-dark dark:bg-[#0E1013] dark:text-[11px] dark:tracking-[0.08em] dark:text-haze">
                         <tr>
                             <th class="px-5 py-3 font-medium">{{ __('dashboard.date') }}</th>
                             <th class="px-5 py-3 font-medium">{{ __('dashboard.category') }}</th>
@@ -228,7 +385,7 @@
                     </thead>
                     <tbody class="divide-y divide-line dark:divide-line-dark">
                         @forelse ($latestTransactions as $transaction)
-                            <tr>
+                            <tr class="dark:hover:bg-[#171A1F] dark:transition-colors">
                                 <td class="whitespace-nowrap px-5 py-4 text-slateblue dark:text-haze">{{ $transaction->transaction_date->format('d/m/Y') }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 font-medium text-ink dark:text-mist">
                                     <a href="{{ route('transactions.show', $transaction) }}">{{ $transaction->title ?: ($transaction->category->name ?? __('transactions.no_category')) }}</a>

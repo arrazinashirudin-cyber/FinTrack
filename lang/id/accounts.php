@@ -75,6 +75,7 @@ return [
         'opening_between' => 'Saldo awal terlalu besar.',
         'date_required' => 'Tanggal saldo awal wajib diisi.',
         'date_date' => 'Tanggal saldo awal tidak valid.',
+        'date_min' => 'Tanggal saldo awal paling awal adalah 1 Januari 2000.',
         'archived' => 'Akun yang diarsipkan tidak bisa digunakan untuk transaksi atau transfer baru.',
     ],
 ];

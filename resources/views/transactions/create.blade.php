@@ -4,9 +4,6 @@
             <h2 class="text-2xl font-semibold tracking-tight text-ink dark:text-mist">
                 {{ __('transactions.create_title') }}
             </h2>
-            <p class="mt-1 text-sm text-muted dark:text-haze">
-                {{ __('transactions.create_subtitle') }}
-            </p>
         </div>
     </x-slot>
 

@@ -29,7 +29,7 @@
 
         <div class="flex flex-col gap-1">
             <x-input-label for="opening_balance_date" :value="__('accounts.opening_balance_date')" />
-            <x-text-input id="opening_balance_date" name="opening_balance_date" type="date" :value="old('opening_balance_date', optional($account->opening_balance_date)->toDateString())" required />
+            <x-text-input id="opening_balance_date" name="opening_balance_date" type="date" min="2000-01-01" :value="old('opening_balance_date', optional($account->opening_balance_date)->toDateString())" required />
             <p class="text-sm text-muted dark:text-haze">{{ __('accounts.opening_hint') }}</p>
             <x-input-error :messages="$errors->get('opening_balance_date')" />
         </div>

@@ -43,7 +43,7 @@ class TransferRequest extends FormRequest
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999.99'],
             'title' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'transfer_date' => ['required', 'date'],
+            'transfer_date' => ['required', 'date', 'after_or_equal:2000-01-01'],
             'confirm_negative' => ['sometimes', 'boolean'],
         ];
     }
@@ -71,6 +71,7 @@ class TransferRequest extends FormRequest
             'description.max' => __('transfers.validation.description_max'),
             'transfer_date.required' => __('transfers.validation.date_required'),
             'transfer_date.date' => __('transfers.validation.date_invalid'),
+            'transfer_date.after_or_equal' => __('transfers.validation.date_min'),
         ];
     }
 

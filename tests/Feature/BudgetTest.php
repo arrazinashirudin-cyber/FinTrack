@@ -142,7 +142,7 @@ test('budget usage counts only expense transactions in the category and month', 
     $user = User::factory()->create();
     $other = User::factory()->create();
     $cash = $user->accounts()->first();
-    $cash->update(['opening_balance_date' => '2026-12-20']);
+    $cash->update(['opening_balance_date' => '2026-12-01']);
     $bank = $user->accounts()->create([
         'name' => 'Bank Anggaran',
         'type' => 'bank',
@@ -218,6 +218,7 @@ test('budget usage counts only expense transactions in the category and month', 
 test('editing or deleting a transaction updates budget usage', function () {
     $user = User::factory()->create();
     $cash = $user->accounts()->first();
+    $cash->update(['opening_balance_date' => '2026-12-01']);
     $food = $user->categories()->where('name', 'Makanan')->first();
     $transport = $user->categories()->where('name', 'Transportasi')->first();
     $budget = Budget::factory()->for($user)->create([
@@ -278,6 +279,7 @@ test('editing or deleting a transaction updates budget usage', function () {
 
 test('budget status changes at 50, 80, and 100 percent', function (string $spent, string $status, ?string $warning) {
     $user = User::factory()->create();
+    $user->accounts()->first()->update(['opening_balance_date' => '2026-12-01']);
     $food = $user->categories()->where('name', 'Makanan')->first();
     $budget = Budget::factory()->for($user)->create([
         'category_id' => $food->id,
@@ -362,11 +364,13 @@ test('budget index filters by category and search and lists earlier months as hi
 test('budgets render english copy', function () {
     app()->setLocale('en');
     $user = User::factory()->create();
+    $user->update(['locale' => 'en']);
 
     $this->actingAs($user)
-        ->get(route('budgets.index'))
+        ->get(route('budgets.index', ['year' => 2026, 'month' => 12]))
         ->assertOk()
-        ->assertSee('Expense limits by category for the selected month', false)
+        ->assertSee('Budgets', false)
+        ->assertSee('December 2026', false)
         ->assertSee('No budgets in this period.', false);
 });
 

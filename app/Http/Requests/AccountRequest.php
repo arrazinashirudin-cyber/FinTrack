@@ -41,7 +41,7 @@ class AccountRequest extends FormRequest
             'name' => ['required', 'string', 'max:100', $this->uniqueNameRule()],
             'type' => ['required', Rule::in(['cash', 'bank', 'ewallet', 'other'])],
             'opening_balance' => ['required', 'numeric', 'decimal:0,2', 'between:-9999999999999.99,9999999999999.99'],
-            'opening_balance_date' => ['required', 'date'],
+            'opening_balance_date' => ['required', 'date', 'after_or_equal:2000-01-01'],
         ];
     }
 
@@ -62,6 +62,7 @@ class AccountRequest extends FormRequest
             'opening_balance.between' => __('accounts.validation.opening_between'),
             'opening_balance_date.required' => __('accounts.validation.date_required'),
             'opening_balance_date.date' => __('accounts.validation.date_date'),
+            'opening_balance_date.after_or_equal' => __('accounts.validation.date_min'),
         ];
     }
 

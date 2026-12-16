@@ -10,6 +10,200 @@ html.dark {
     color-scheme: dark;
 }
 
+html.dark body {
+    font-family: 'IBM Plex Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
 [x-cloak] {
     display: none !important;
+}
+
+html.fintrack-splash-active #fintrack-splash {
+    display: flex;
+}
+
+html.fintrack-splash-seen #fintrack-splash {
+    display: none;
+}
+
+#fintrack-splash {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #0A0B0D;
+    color: #F4F5F7;
+    font-family: 'IBM Plex Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    opacity: 1;
+}
+
+#fintrack-splash.fintrack-splash-leaving {
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms ease-out;
+}
+
+.fintrack-splash__logo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(12.5rem, calc(100vw - 3rem));
+    height: 4rem;
+    transform: translate(-50%, -50%);
+}
+
+.fintrack-splash__mark {
+    position: absolute;
+    top: 50%;
+    left: calc(50% - 1.75rem);
+    width: 3.5rem;
+    height: 3.5rem;
+    transform: translateY(-50%);
+}
+
+.fintrack-splash__wordmark {
+    position: absolute;
+    top: 50%;
+    left: 4.5rem;
+    color: #f0f2f5;
+    font-size: clamp(1.5rem, 7vw, 1.875rem);
+    font-weight: 600;
+    letter-spacing: -0.055em;
+    line-height: 1;
+    opacity: 0;
+    transform: translate(1rem, -50%);
+    white-space: nowrap;
+}
+
+.fintrack-splash__loading {
+    position: absolute;
+    top: calc(50% + 3.5rem);
+    left: 50%;
+    width: 4.5rem;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 24%);
+    opacity: 0;
+    transform: translateX(-50%);
+}
+
+.fintrack-splash__loading::after {
+    position: absolute;
+    inset-block: 0;
+    left: -35%;
+    width: 35%;
+    border-radius: inherit;
+    background: #fff;
+    content: '';
+}
+
+.fintrack-splash__loading--ready::after {
+    left: 0;
+    width: 100%;
+    animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .fintrack-splash__mark {
+        animation: fintrack-mark-reveal 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .fintrack-splash__wordmark {
+        animation: fintrack-wordmark-reveal 650ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
+    }
+
+    .fintrack-splash__loading {
+        animation: fintrack-splash-fade-in 220ms ease-out 900ms both;
+    }
+
+    .fintrack-splash__loading::after {
+        animation: fintrack-splash-loading 900ms ease-in-out infinite;
+    }
+
+    .fintrack-splash__loading--ready::after {
+        left: 0;
+        width: 100%;
+        animation: none;
+    }
+}
+
+@keyframes fintrack-mark-reveal {
+    0% {
+        left: calc(50% - 1.75rem);
+        opacity: 0;
+        transform: translateY(-50%) scale(0.82);
+    }
+
+    22% {
+        left: calc(50% - 1.75rem);
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+    }
+
+    100% {
+        left: 0;
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+    }
+}
+
+@keyframes fintrack-wordmark-reveal {
+    to {
+        opacity: 1;
+        transform: translate(0, -50%);
+    }
+}
+
+@keyframes fintrack-splash-fade-in {
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes fintrack-splash-loading {
+    to {
+        left: 100%;
+    }
+}
+
+html.fintrack-theme-transition,
+html.fintrack-theme-transition * {
+    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+    transition-duration: 220ms;
+    transition-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.fintrack-theme-transition,
+    html.fintrack-theme-transition * {
+        transition-duration: 0.01ms;
+    }
+
+    #fintrack-splash.fintrack-splash-leaving {
+        transition-duration: 0.01ms;
+    }
+
+    .fintrack-splash__loading {
+        opacity: 1;
+    }
+
+    .fintrack-splash__loading::after {
+        left: 0;
+        width: 25%;
+    }
+}
+
+/* Dark mode: Monochrome Editorial Fintech refinements */
+html.dark ::selection {
+    background-color: #F4F5F7;
+    color: #0A0B0D;
+}
+
+html.dark input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85);
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Account;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Rupiah;
@@ -37,11 +38,12 @@ class DashboardController extends Controller
 
         if ($period === 'custom') {
             $request->validate([
-                'from' => ['required', 'date'],
+                'from' => ['required', 'date', 'after_or_equal:2000-01-01'],
                 'to' => ['required', 'date', 'after_or_equal:from'],
             ], [
                 'from.required' => __('dashboard.validation.from_required'),
                 'from.date' => __('dashboard.validation.date'),
+                'from.after_or_equal' => __('dashboard.validation.date_min'),
                 'to.required' => __('dashboard.validation.to_required'),
                 'to.date' => __('dashboard.validation.date'),
                 'to.after_or_equal' => __('dashboard.validation.order'),
@@ -52,8 +54,11 @@ class DashboardController extends Controller
 
         $summary = Transaction::query()
             ->join('categories', 'categories.id', '=', 'transactions.category_id')
+            ->join('accounts', 'accounts.id', '=', 'transactions.account_id')
             ->where('transactions.user_id', $user->id)
             ->where('categories.user_id', $user->id)
+            ->where('accounts.user_id', $user->id)
+            ->whereColumn('transactions.transaction_date', '>=', 'accounts.opening_balance_date')
             ->whereDate('transactions.transaction_date', '>=', $start)
             ->whereDate('transactions.transaction_date', '<=', $end)
             ->selectRaw("COALESCE(SUM(CASE WHEN categories.type = 'income' THEN transactions.amount ELSE 0 END), 0) AS total_income")
@@ -155,8 +160,11 @@ class DashboardController extends Controller
     {
         $rows = Transaction::query()
             ->join('categories', 'categories.id', '=', 'transactions.category_id')
+            ->join('accounts', 'accounts.id', '=', 'transactions.account_id')
             ->where('transactions.user_id', $user->id)
             ->where('categories.user_id', $user->id)
+            ->where('accounts.user_id', $user->id)
+            ->whereColumn('transactions.transaction_date', '>=', 'accounts.opening_balance_date')
             ->where('categories.type', 'expense')
             ->whereDate('transactions.transaction_date', '>=', $start)
             ->whereDate('transactions.transaction_date', '<=', $end)

@@ -5,9 +5,6 @@
                 <h2 class="text-2xl font-semibold tracking-tight text-ink dark:text-mist">
                     {{ __('transfers.index_title') }}
                 </h2>
-                <p class="mt-1 text-sm text-muted dark:text-haze">
-                    {{ __('transfers.index_subtitle') }}
-                </p>
             </div>
             <x-button :href="route('transfers.create')">
                 <x-icon name="plus" class="h-4 w-4" />
@@ -23,12 +20,21 @@
                 <x-text-input id="q" name="q" type="search" maxlength="100" :value="$filters['q']" :placeholder="__('transfers.search_placeholder')" />
             </div>
             <div class="flex flex-col gap-1">
+                <x-input-label for="account_filter" :value="__('transfers.account')" />
+                <x-select id="account_filter" name="account_id">
+                    <option value="">{{ __('transfers.all_accounts') }}</option>
+                    @foreach ($accounts as $account)
+                        <option value="{{ $account->id }}" @selected($filters['account_id'] === (string) $account->id)>{{ $account->name }}</option>
+                    @endforeach
+                </x-select>
+            </div>
+            <div class="flex flex-col gap-1">
                 <x-input-label for="from" :value="__('transfers.period_from')" />
-                <x-text-input id="from" name="from" type="date" :value="$filters['from']" />
+                <x-text-input id="from" name="from" type="date" min="2000-01-01" :value="$filters['from']" />
             </div>
             <div class="flex flex-col gap-1">
                 <x-input-label for="to" :value="__('transfers.period_to')" />
-                <x-text-input id="to" name="to" type="date" :value="$filters['to']" />
+                <x-text-input id="to" name="to" type="date" min="2000-01-01" :value="$filters['to']" />
             </div>
             <div class="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
                 <x-primary-button>{{ __('transfers.filter') }}</x-primary-button>
@@ -56,23 +62,27 @@
                         <p class="shrink-0 text-sm font-semibold tabular-nums text-ink dark:text-mist">{{ \App\Support\Rupiah::format($transfer->amount) }}</p>
                     </div>
                     <div class="flex items-center gap-4">
-                        <a href="{{ route('transfers.show', $transfer) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-accent-soft">{{ __('transfers.view') }}</a>
-                        <a href="{{ route('transfers.edit', $transfer) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-accent-soft">{{ __('transfers.edit') }}</a>
+                        <a href="{{ route('transfers.show', $transfer) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-mist dark:hover:text-white">{{ __('transfers.view') }}</a>
+                        <a href="{{ route('transfers.edit', $transfer) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-mist dark:hover:text-white">{{ __('transfers.edit') }}</a>
                         <form method="POST" action="{{ route('transfers.destroy', $transfer) }}" onsubmit="return confirm(@js(__('transfers.confirm_delete')));">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="inline-flex min-h-11 items-center text-sm font-medium text-expense-text dark:text-expense-bright">{{ __('transfers.delete') }}</button>
+                            <button type="submit" class="inline-flex min-h-11 items-center text-sm font-medium text-expense-text dark:text-[#E85D5D]">{{ __('transfers.delete') }}</button>
                         </form>
                     </div>
                 </article>
             @empty
-                <x-empty-state :title="__('transfers.empty')" :href="route('transfers.create')" :action="__('transfers.empty_action')" />
+                @if ($hasActiveFilters)
+                    <x-empty-state :title="__('transfers.empty_filtered')" :href="route('transfers.index')" :action="__('transfers.reset')" />
+                @else
+                    <x-empty-state :title="__('transfers.empty')" :href="route('transfers.create')" :action="__('transfers.empty_action')" />
+                @endif
             @endforelse
         </div>
 
         <div class="hidden lg:block">
             <table class="w-full text-left text-sm">
-                <thead class="text-xs font-medium uppercase tracking-wide text-muted dark:text-haze">
+                <thead class="text-xs font-medium uppercase tracking-wide text-muted dark:border-b dark:border-line-dark dark:bg-[#0E1013] dark:text-[11px] dark:tracking-[0.08em] dark:text-haze">
                     <tr>
                         <th class="px-5 py-3 font-medium">{{ __('transfers.date') }}</th>
                         <th class="px-5 py-3 font-medium">{{ __('transfers.title') }}</th>
@@ -84,7 +94,7 @@
                 </thead>
                 <tbody class="divide-y divide-line dark:divide-line-dark">
                     @forelse ($transfers as $transfer)
-                        <tr>
+                        <tr class="dark:hover:bg-[#171A1F] dark:transition-colors">
                             <td class="whitespace-nowrap px-5 py-4 text-slateblue dark:text-haze">{{ $transfer->transfer_date->format('d/m/Y') }}</td>
                             <td class="px-5 py-4 font-medium text-ink dark:text-mist">
                                 <a href="{{ route('transfers.show', $transfer) }}">{{ $transfer->title }}</a>
@@ -97,7 +107,7 @@
                             <td class="whitespace-nowrap px-5 py-4 text-right font-semibold tabular-nums text-ink dark:text-mist">{{ \App\Support\Rupiah::format($transfer->amount) }}</td>
                             <td class="whitespace-nowrap px-5 py-4">
                                 <div class="flex items-center justify-end gap-4">
-                                    <a href="{{ route('transfers.edit', $transfer) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-accent-soft">{{ __('transfers.edit') }}</a>
+                                    <a href="{{ route('transfers.edit', $transfer) }}" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-text dark:text-mist dark:hover:text-white">{{ __('transfers.edit') }}</a>
                                     <form method="POST" action="{{ route('transfers.destroy', $transfer) }}" onsubmit="return confirm(@js(__('transfers.confirm_delete')));">
                                         @csrf
                                         @method('DELETE')
@@ -109,7 +119,11 @@
                     @empty
                         <tr>
                             <td colspan="6">
-                                <x-empty-state :title="__('transfers.empty')" :href="route('transfers.create')" :action="__('transfers.empty_action')" />
+                                @if ($hasActiveFilters)
+                    <x-empty-state :title="__('transfers.empty_filtered')" :href="route('transfers.index')" :action="__('transfers.reset')" />
+                @else
+                    <x-empty-state :title="__('transfers.empty')" :href="route('transfers.create')" :action="__('transfers.empty_action')" />
+                @endif
                             </td>
                         </tr>
                     @endforelse

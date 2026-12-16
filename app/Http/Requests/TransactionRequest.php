@@ -43,7 +43,7 @@ class TransactionRequest extends FormRequest
             'account_id' => ['required', 'integer', $this->ownedActiveAccountRule()],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999.99'],
             'title' => ['nullable', 'string', 'max:120'],
-            'transaction_date' => ['required', 'date'],
+            'transaction_date' => ['required', 'date', 'after_or_equal:2000-01-01'],
             'description' => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -70,6 +70,7 @@ class TransactionRequest extends FormRequest
             'title.max' => __('transactions.validation.title_max'),
             'transaction_date.required' => __('transactions.validation.date_required'),
             'transaction_date.date' => __('transactions.validation.date_invalid'),
+            'transaction_date.after_or_equal' => __('transactions.validation.date_min'),
             'description.max' => __('transactions.validation.description_max'),
         ];
     }

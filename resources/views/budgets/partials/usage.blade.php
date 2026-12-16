@@ -1,8 +1,8 @@
 @php
     $barClass = match ($usage['status']) {
-        'over' => 'bg-expense',
-        'near' => 'bg-warning',
-        default => 'bg-accent',
+        'over' => 'bg-expense dark:bg-[#E85D5D]',
+        'near' => 'bg-warning dark:bg-[#E5A93B]',
+        default => 'bg-accent dark:bg-[#2ECC85]',
     };
     $badgeTone = match ($usage['status']) {
         'over' => 'expense',
@@ -17,12 +17,12 @@
         <x-badge :tone="$badgeTone">{{ __('budgets.statuses.'.$usage['status']) }}</x-badge>
     </div>
     <div
-        class="h-2 overflow-hidden rounded-full bg-canvas dark:bg-elevated"
+        class="h-2 overflow-hidden rounded-full bg-canvas dark:h-1.5 dark:rounded-[2px] dark:bg-elevated"
         role="img"
         title="{{ __('budgets.spent') }} {{ \App\Support\Rupiah::format($usage['spent']) }} / {{ \App\Support\Rupiah::format($budget->amount) }}"
         aria-label="{{ __('budgets.progress') }} {{ $usage['percent'] }}%"
     >
-        <div class="h-full rounded-full {{ $barClass }}" style="width: {{ $usage['bar'] }}%"></div>
+        <div class="h-full rounded-full dark:rounded-[2px] {{ $barClass }}" style="width: {{ $usage['bar'] }}%"></div>
     </div>
     @if ($usage['warning'])
         <p @class([

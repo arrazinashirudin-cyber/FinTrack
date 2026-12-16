@@ -296,6 +296,7 @@ test('filters transfers by search and period and keeps the query on the next pag
 
 test('renders the transfer list in English', function () {
     $user = User::factory()->create();
+    $user->update(['locale' => 'en']);
     app()->setLocale('en');
 
     $this->actingAs($user)->get(route('transfers.index'))

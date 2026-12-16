@@ -25,3 +25,8 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Local uploads and temporary test artifacts
+/public/uploads/
+/test-output.txt
+/tests/Feature/TransactionTest.php.orig

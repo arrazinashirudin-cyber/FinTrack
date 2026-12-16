@@ -18,28 +18,28 @@
         x-init="hidden = window.localStorage.getItem('fintrack-balances-hidden') === '1'"
         x-on:fintrack-balances.window="hidden = $event.detail"
     >
-        <article class="flex flex-col gap-4 rounded-lg border border-line bg-ink p-5 text-white dark:border-line-dark dark:bg-panel dark:text-mist">
+        <article class="flex flex-col gap-4 rounded-lg border border-line bg-ink p-5 text-white dark:rounded-none dark:border-x-0 dark:border-t-0 dark:border-b dark:border-line-dark dark:bg-transparent dark:px-0 dark:pb-6 dark:pt-1 dark:text-mist">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                    <p class="text-xs font-medium text-silver">{{ __('budgets.amount') }}</p>
-                    <p class="mt-1 text-xl font-semibold tabular-nums">
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('budgets.amount') }}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums dark:text-2xl">
                         <span x-show="!hidden">{{ \App\Support\Rupiah::format($budget->amount) }}</span>
                         <span x-show="hidden" x-cloak>••••</span>
                     </p>
                 </div>
                 <div>
-                    <p class="text-xs font-medium text-silver">{{ __('budgets.spent') }}</p>
-                    <p class="mt-1 text-xl font-semibold tabular-nums text-expense-bright">
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('budgets.spent') }}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-expense-bright dark:text-2xl dark:text-[#E85D5D]">
                         <span x-show="!hidden">{{ \App\Support\Rupiah::format($usage['spent']) }}</span>
                         <span x-show="hidden" x-cloak>••••</span>
                     </p>
                 </div>
                 <div>
-                    <p class="text-xs font-medium text-silver">{{ __('budgets.remaining') }}</p>
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('budgets.remaining') }}</p>
                     <p @class([
-                        'mt-1 text-xl font-semibold tabular-nums',
-                        'text-income-bright' => \App\Support\Rupiah::toCents($usage['remaining']) > 0,
-                        'text-expense-bright' => \App\Support\Rupiah::toCents($usage['remaining']) < 0,
+                        'mt-1 text-xl font-semibold tabular-nums dark:text-2xl',
+                        'text-income-bright dark:text-[#2ECC85]' => \App\Support\Rupiah::toCents($usage['remaining']) > 0,
+                        'text-expense-bright dark:text-[#E85D5D]' => \App\Support\Rupiah::toCents($usage['remaining']) < 0,
                     ])>
                         <span x-show="!hidden">{{ \App\Support\Rupiah::format($usage['remaining']) }}</span>
                         <span x-show="hidden" x-cloak>••••</span>

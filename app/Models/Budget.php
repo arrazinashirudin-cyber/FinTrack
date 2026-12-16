@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Account;
 use App\Support\Rupiah;
 use Database\Factories\BudgetFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -100,7 +101,10 @@ class Budget extends Model
                     ->where('categories.user_id', '=', $userId)
                     ->where('categories.type', '=', 'expense');
             })
+            ->join('accounts', 'accounts.id', '=', 'transactions.account_id')
             ->where('transactions.user_id', $userId)
+            ->where('accounts.user_id', $userId)
+            ->whereColumn('transactions.transaction_date', '>=', 'accounts.opening_balance_date')
             ->whereIn('transactions.category_id', $budgets->pluck('category_id')->unique()->all())
             ->whereDate('transactions.transaction_date', '>=', $start)
             ->whereDate('transactions.transaction_date', '<=', $end)

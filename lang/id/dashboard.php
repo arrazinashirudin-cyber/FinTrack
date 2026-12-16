@@ -46,10 +46,13 @@ return [
     'amount' => 'Nominal',
     'from_account' => 'Dari',
     'to_account' => 'Ke',
+    'categories_label' => 'Kategori',
+    'share_label' => 'Porsi',
     'validation' => [
         'from_required' => 'Tanggal awal wajib diisi.',
         'to_required' => 'Tanggal akhir wajib diisi.',
         'date' => 'Tanggal tidak valid.',
+        'date_min' => 'Tanggal paling awal adalah 1 Januari 2000.',
         'order' => 'Tanggal akhir harus sama atau setelah tanggal awal.',
     ],
 ];

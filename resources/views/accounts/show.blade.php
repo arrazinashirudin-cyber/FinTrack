@@ -17,27 +17,27 @@
         @php
             $cents = \App\Support\Rupiah::toCents($balance);
         @endphp
-        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:border-line-dark dark:bg-panel dark:text-mist">
+        <article class="rounded-lg border border-line bg-ink p-5 text-white dark:rounded-none dark:border-x-0 dark:border-t-0 dark:border-b dark:border-line-dark dark:bg-transparent dark:px-0 dark:pb-6 dark:pt-1 dark:text-mist">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <p class="text-xs font-medium text-silver">{{ __('accounts.current_balance') }}</p>
+                    <p class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('accounts.current_balance') }}</p>
                     <p @class([
-                        'mt-2 text-3xl font-semibold tracking-tight tabular-nums',
-                        'text-income-bright' => $cents > 0,
-                        'text-expense-bright' => $cents < 0,
+                        'mt-2 text-3xl font-semibold tracking-tight tabular-nums dark:text-[2rem]',
+                        'text-income-bright dark:text-[#2ECC85]' => $cents > 0,
+                        'text-expense-bright dark:text-[#E85D5D]' => $cents < 0,
                     ])>{{ \App\Support\Rupiah::format($balance) }}</p>
                 </div>
                 <x-badge :tone="$account->archived_at ? 'neutral' : 'info'">
                     {{ $account->archived_at ? __('accounts.archived') : __('accounts.active') }}
                 </x-badge>
             </div>
-            <dl class="mt-4 grid grid-cols-1 gap-3 border-t border-white/15 pt-4 sm:grid-cols-2">
+            <dl class="mt-4 grid grid-cols-1 gap-3 border-t border-white/15 pt-4 sm:grid-cols-2 dark:border-line-dark">
                 <div>
-                    <dt class="text-xs font-medium text-silver">{{ __('accounts.opening_balance') }}</dt>
+                    <dt class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('accounts.opening_balance') }}</dt>
                     <dd class="mt-1 text-sm font-semibold tabular-nums">{{ \App\Support\Rupiah::format($account->opening_balance) }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs font-medium text-silver">{{ __('accounts.opening_balance_date') }}</dt>
+                    <dt class="text-xs font-medium text-silver dark:text-[11px] dark:uppercase dark:tracking-[0.08em] dark:text-haze">{{ __('accounts.opening_balance_date') }}</dt>
                     <dd class="mt-1 text-sm font-semibold">{{ $account->opening_balance_date->translatedFormat('d M Y') }}</dd>
                 </div>
             </dl>
@@ -77,11 +77,11 @@
                 </div>
                 <div class="flex flex-col gap-1">
                     <x-input-label for="from" :value="__('accounts.from')" />
-                    <x-text-input id="from" name="from" type="date" :value="$filters['from']" />
+                    <x-text-input id="from" name="from" type="date" min="2000-01-01" :value="$filters['from']" />
                 </div>
                 <div class="flex flex-col gap-1">
                     <x-input-label for="to" :value="__('accounts.to')" />
-                    <x-text-input id="to" name="to" type="date" :value="$filters['to']" />
+                    <x-text-input id="to" name="to" type="date" min="2000-01-01" :value="$filters['to']" />
                 </div>
                 <div class="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
                     <x-primary-button>{{ __('accounts.filter') }}</x-primary-button>

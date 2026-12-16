@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -21,21 +22,50 @@ class TransactionController extends Controller
         Gate::authorize('viewAny', Transaction::class);
 
         $user = $this->currentUser($request);
-        $filters = $request->validate([
+
+        $rules = [
             'q' => ['nullable', 'string', 'max:100'],
             'account_id' => ['nullable', 'integer'],
             'category_id' => ['nullable', 'integer'],
             'type' => ['nullable', Rule::in(['income', 'expense'])],
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date'],
-            'sort' => ['nullable', Rule::in(['date', 'amount'])],
+            'period' => ['nullable', Rule::in(['all', 'today', 'week', 'month', 'last_month', 'year', 'custom'])],
+            'from' => ['nullable', 'date', 'after_or_equal:2000-01-01'],
+            'to' => ['nullable', 'date', 'after_or_equal:2000-01-01'],
+            'amount_min' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:9999999999999.99'],
+            'amount_max' => ['nullable', 'numeric', 'min:0', 'decimal:0,2', 'max:9999999999999.99'],
+            'sort' => ['nullable', Rule::in(['date', 'amount', 'newest', 'oldest', 'highest', 'lowest'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+        ];
+
+        if ($request->filled('from') && $request->filled('to')) {
+            $rules['to'][] = 'after_or_equal:from';
+        }
+
+        $filters = $request->validate($rules, [
+            'from.after_or_equal' => __('transactions.validation.date_min'),
+            'to.after_or_equal' => __('transactions.validation.date_min'),
         ]);
 
         $search = trim((string) ($filters['q'] ?? ''));
-        $sort = $filters['sort'] ?? 'date';
-        $direction = $filters['direction'] ?? 'desc';
         $like = $search === '' ? null : '%'.addcslashes($search, '%_\\').'%';
+
+        $period = $filters['period'] ?? (($filters['from'] ?? null) || ($filters['to'] ?? null) ? 'custom' : 'all');
+        [$periodFrom, $periodTo] = $this->periodBounds($period, $filters['from'] ?? null, $filters['to'] ?? null);
+
+        [$sortField, $sortDirection, $sortPreset] = $this->resolveSort($filters['sort'] ?? null, $filters['direction'] ?? null);
+
+        $amountMin = $filters['amount_min'] ?? null;
+        $amountMax = $filters['amount_max'] ?? null;
+
+        $activeFilterCount = collect([
+            $search !== '',
+            ! empty($filters['account_id'] ?? null),
+            ! empty($filters['category_id'] ?? null),
+            ! empty($filters['type'] ?? null),
+            $period !== 'all',
+            $amountMin !== null && $amountMin !== '',
+            $amountMax !== null && $amountMax !== '',
+        ])->filter()->count();
 
         $transactions = $user->transactions()
             ->with(['category', 'account'])
@@ -44,18 +74,22 @@ class TransactionController extends Controller
             ->when($filters['type'] ?? null, function ($query, string $type): void {
                 $query->whereHas('category', fn ($category) => $category->where('type', $type));
             })
-            ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('transaction_date', '>=', $from))
-            ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('transaction_date', '<=', $to))
-            ->when($like, function ($query) use ($like): void {
-                $query->where(function ($query) use ($like): void {
+            ->when($periodFrom, fn ($query) => $query->whereDate('transaction_date', '>=', $periodFrom))
+            ->when($periodTo, fn ($query) => $query->whereDate('transaction_date', '<=', $periodTo))
+            ->when($amountMin !== null && $amountMin !== '', fn ($query) => $query->where('amount', '>=', $amountMin))
+            ->when($amountMax !== null && $amountMax !== '', fn ($query) => $query->where('amount', '<=', $amountMax))
+            ->when($like, function ($query) use ($like, $user): void {
+                $query->where(function ($query) use ($like, $user): void {
                     $query->where('title', 'like', $like)
-                        ->orWhere('description', 'like', $like);
+                        ->orWhere('description', 'like', $like)
+                        ->orWhereHas('category', fn ($category) => $category->where('user_id', $user->id)->where('name', 'like', $like))
+                        ->orWhereHas('account', fn ($account) => $account->where('user_id', $user->id)->where('name', 'like', $like));
                 });
             })
-            ->when($sort === 'amount', function ($query) use ($direction): void {
-                $query->orderBy('amount', $direction)->orderByDesc('id');
-            }, function ($query) use ($direction): void {
-                $query->orderBy('transaction_date', $direction)->orderBy('id', $direction);
+            ->when($sortField === 'amount', function ($query) use ($sortDirection): void {
+                $query->orderBy('amount', $sortDirection)->orderByDesc('id');
+            }, function ($query) use ($sortDirection): void {
+                $query->orderBy('transaction_date', $sortDirection)->orderBy('id', $sortDirection);
             })
             ->paginate(15)
             ->withQueryString();
@@ -64,15 +98,19 @@ class TransactionController extends Controller
             'transactions' => $transactions,
             'accounts' => $user->accounts()->orderBy('name')->get(['id', 'name']),
             'categories' => $user->categories()->orderBy('name')->get(['id', 'name', 'type']),
+            'activeFilterCount' => $activeFilterCount,
             'filters' => [
                 'q' => $filters['q'] ?? '',
                 'account_id' => (string) ($filters['account_id'] ?? ''),
                 'category_id' => (string) ($filters['category_id'] ?? ''),
                 'type' => $filters['type'] ?? '',
-                'from' => $filters['from'] ?? '',
-                'to' => $filters['to'] ?? '',
-                'sort' => $sort,
-                'direction' => $direction,
+                'period' => $period,
+                'from' => $period === 'custom' ? ($filters['from'] ?? '') : '',
+                'to' => $period === 'custom' ? ($filters['to'] ?? '') : '',
+                'amount_min' => $amountMin === null ? '' : (string) $amountMin,
+                'amount_max' => $amountMax === null ? '' : (string) $amountMax,
+                'sort' => $sortPreset,
+                'direction' => $sortDirection,
             ],
         ]);
     }
@@ -147,6 +185,41 @@ class TransactionController extends Controller
         return redirect()
             ->route('transactions.index')
             ->with('success', __('transactions.deleted'));
+    }
+
+    /**
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function periodBounds(string $period, ?string $from, ?string $to): array
+    {
+        $now = now('Asia/Jakarta');
+
+        return match ($period) {
+            'today' => [$now->toDateString(), $now->toDateString()],
+            'week' => [$now->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), $now->copy()->endOfWeek(Carbon::MONDAY)->toDateString()],
+            'month' => [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()],
+            'last_month' => [$now->copy()->startOfMonth()->subMonth()->toDateString(), $now->copy()->startOfMonth()->subMonth()->endOfMonth()->toDateString()],
+            'year' => [$now->copy()->startOfYear()->toDateString(), $now->copy()->endOfYear()->toDateString()],
+            'custom' => [$from ?: null, $to ?: null],
+            default => [null, null],
+        };
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function resolveSort(?string $sort, ?string $direction): array
+    {
+        $direction ??= 'desc';
+
+        return match ($sort) {
+            'oldest' => ['date', 'asc', 'oldest'],
+            'highest' => ['amount', 'desc', 'highest'],
+            'lowest' => ['amount', 'asc', 'lowest'],
+            'amount' => $direction === 'asc' ? ['amount', 'asc', 'lowest'] : ['amount', 'desc', 'highest'],
+            'date' => $direction === 'asc' ? ['date', 'asc', 'oldest'] : ['date', 'desc', 'newest'],
+            default => ['date', 'desc', 'newest'],
+        };
     }
 
     /**

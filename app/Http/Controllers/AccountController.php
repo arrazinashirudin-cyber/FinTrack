@@ -77,9 +77,12 @@ class AccountController extends Controller
         Gate::authorize('view', $account);
 
         $filters = $request->validate([
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date'],
+            'from' => ['nullable', 'date', 'after_or_equal:2000-01-01'],
+            'to' => ['nullable', 'date', 'after_or_equal:2000-01-01'],
             'q' => ['nullable', 'string', 'max:100'],
+        ], [
+            'from.after_or_equal' => __('accounts.validation.date_min'),
+            'to.after_or_equal' => __('accounts.validation.date_min'),
         ]);
 
         return view('accounts.show', [

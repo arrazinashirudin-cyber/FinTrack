@@ -1,6 +1,8 @@
+
 <?php
 
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Transaction;
 use App\Models\User;
 
@@ -23,6 +25,7 @@ test('lists only the signed in user transactions', function () {
     Transaction::factory()->for($user)->create([
         'description' => 'Milik saya',
     ]);
+
     Transaction::factory()->for($other)->create([
         'description' => 'Milik orang lain',
     ]);
@@ -86,6 +89,7 @@ test('rejects a category that does not belong to the signed in user', function (
     $response->assertSessionHasErrors([
         'category_id' => 'Kategori tidak valid untuk jenis transaksi ini.',
     ]);
+
     $this->assertDatabaseCount('transactions', 0);
 });
 
@@ -104,6 +108,7 @@ test('rejects a category whose type does not match the transaction', function ()
     $response->assertSessionHasErrors([
         'category_id' => 'Kategori tidak valid untuk jenis transaksi ini.',
     ]);
+
     $this->assertDatabaseCount('transactions', 0);
 });
 
@@ -123,6 +128,7 @@ test('rejects an inactive category for a new transaction', function () {
     $response->assertSessionHasErrors([
         'category_id' => 'Kategori tidak valid untuk jenis transaksi ini.',
     ]);
+
     $this->assertDatabaseCount('transactions', 0);
 });
 
@@ -161,6 +167,7 @@ test('updates a transaction without changing its owner', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $category = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+
     $transaction = Transaction::factory()->for($user)->create([
         'amount' => '10000.00',
         'description' => 'Catatan lama',
@@ -193,9 +200,11 @@ test('updates a transaction without changing its owner', function () {
 test('keeps the current category when it is no longer active', function () {
     $user = User::factory()->create();
     $category = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
     $transaction = Transaction::factory()->for($user)->create([
         'category_id' => $category->id,
     ]);
+
     $category->update(['is_active' => false]);
 
     $response = $this->actingAs($user)->put(route('transactions.update', $transaction), [
@@ -220,6 +229,7 @@ test('keeps the current category when it is no longer active', function () {
 test('returns 404 when another user requests a transaction', function (string $method, string $routeName) {
     $owner = User::factory()->create();
     $other = User::factory()->create();
+
     $transaction = Transaction::factory()->for($owner)->create([
         'amount' => '10000.00',
         'description' => 'Catatan uji',
@@ -234,6 +244,7 @@ test('returns 404 when another user requests a transaction', function (string $m
     ])->assertNotFound();
 
     $this->assertModelExists($transaction);
+
     $this->assertDatabaseHas('transactions', [
         'id' => $transaction->id,
         'amount' => '10000.00',
@@ -255,6 +266,7 @@ test('deletes the signed in user transaction', function () {
     $response
         ->assertRedirect(route('transactions.index'))
         ->assertSessionHas('success', 'Transaksi berhasil dihapus.');
+
     $this->assertModelMissing($transaction);
 });
 
@@ -284,7 +296,9 @@ test('shows the new income and expense on the dashboard', function () {
     $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
     $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
 
-    $accountId = $user->accounts()->value('id');
+    $account = $user->accounts()->first();
+    $account->update(['opening_balance_date' => '2026-01-01']);
+    $accountId = $account->id;
 
     $this->actingAs($user)->post(route('transactions.store'), [
         'type' => 'income',
@@ -309,7 +323,7 @@ test('shows the new income and expense on the dashboard', function () {
     $response->assertOk();
     $response->assertSee('150.000');
     $response->assertSee('40.000');
-    $response->assertSee('110.000');
+    $response->assertSee('Rp 110.000');
     $response->assertSee('Gaji Desember');
     $response->assertSee('Makan siang');
 });
@@ -317,6 +331,7 @@ test('shows the new income and expense on the dashboard', function () {
 test('removes a deleted transaction from the dashboard totals', function () {
     $user = User::factory()->create();
     $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+
     $transaction = Transaction::factory()->for($user)->create([
         'category_id' => $income->id,
         'amount' => '150000.00',
@@ -336,16 +351,19 @@ test('removes a deleted transaction from the dashboard totals', function () {
 test('records income and expense on the selected account and changes its balance', function () {
     $user = User::factory()->create();
     $cash = $user->accounts()->first();
+
     $cash->update([
         'opening_balance' => '0.00',
         'opening_balance_date' => '2026-01-01',
     ]);
+
     $bank = Account::factory()->for($user)->create([
         'name' => 'Bank',
         'type' => 'bank',
         'opening_balance' => '0.00',
         'opening_balance_date' => '2026-01-01',
     ]);
+
     $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
     $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
 
@@ -385,14 +403,21 @@ test('records income and expense on the selected account and changes its balance
 test('moves a transaction to another active account and restores the previous balance', function () {
     $user = User::factory()->create();
     $cash = $user->accounts()->first();
-    $cash->update(['opening_balance' => '0.00', 'opening_balance_date' => '2026-01-01']);
+
+    $cash->update([
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+
     $bank = Account::factory()->for($user)->create([
         'name' => 'Bank',
         'type' => 'bank',
         'opening_balance' => '0.00',
         'opening_balance_date' => '2026-01-01',
     ]);
+
     $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
     $transaction = Transaction::factory()->for($user)->create([
         'account_id' => $cash->id,
         'category_id' => $expense->id,
@@ -418,8 +443,14 @@ test('moves a transaction to another active account and restores the previous ba
 test('removes a deleted transaction from the account balance', function () {
     $user = User::factory()->create();
     $cash = $user->accounts()->first();
-    $cash->update(['opening_balance' => '0.00', 'opening_balance_date' => '2026-01-01']);
+
+    $cash->update([
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+
     $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+
     $transaction = Transaction::factory()->for($user)->create([
         'account_id' => $cash->id,
         'category_id' => $income->id,
@@ -429,7 +460,9 @@ test('removes a deleted transaction from the account balance', function () {
 
     expect($cash->runningBalance())->toBe('100.00');
 
-    $this->actingAs($user)->delete(route('transactions.destroy', $transaction))->assertRedirect(route('transactions.index'));
+    $this->actingAs($user)
+        ->delete(route('transactions.destroy', $transaction))
+        ->assertRedirect(route('transactions.index'));
 
     expect($cash->fresh()->runningBalance())->toBe('0.00');
 });
@@ -437,10 +470,12 @@ test('removes a deleted transaction from the account balance', function () {
 test('ignores a transaction dated before the account opening balance date', function () {
     $user = User::factory()->create();
     $cash = $user->accounts()->first();
+
     $cash->update([
         'opening_balance' => '1000.00',
         'opening_balance_date' => '2026-06-10',
     ]);
+
     $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
 
     $this->actingAs($user)->post(route('transactions.store'), [
@@ -465,16 +500,140 @@ test('ignores a transaction dated before the account opening balance date', func
     expect($cash->fresh()->runningBalance())->toBe('1025.50');
 });
 
-test('rejects an archived account and another users account', function () {
+test('dashboard excludes income before opening balance date', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+
+    $cash->update([
+        'opening_balance' => '1000.00',
+        'opening_balance_date' => '2026-06-10',
+    ]);
+
+    $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'income',
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '500.00',
+        'transaction_date' => '2026-06-09',
+        'description' => 'Before opening date',
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'income',
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '25.50',
+        'transaction_date' => '2026-06-10',
+        'description' => 'On opening date',
+    ])->assertSessionHasNoErrors();
+
+    $response = $this->actingAs($user)->get(route('dashboard', [
+        'period' => 'custom',
+        'from' => '2026-06-10',
+        'to' => '2026-06-10',
+    ]));
+
+    $response->assertOk();
+    $response->assertDontSee('+ Rp 500,00');
+    $response->assertSee('+ Rp 25,50');
+});
+
+test('dashboard excludes expense before opening balance date', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+
+    $cash->update([
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-06-10',
+    ]);
+
+    $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'expense',
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'amount' => '50.00',
+        'transaction_date' => '2026-06-09',
+        'description' => 'Before opening date expense',
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'expense',
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'amount' => '25.50',
+        'transaction_date' => '2026-06-10',
+        'description' => 'On opening date expense',
+    ])->assertSessionHasNoErrors();
+
+    $response = $this->actingAs($user)->get(route('dashboard', [
+        'period' => 'custom',
+        'from' => '2026-06-10',
+        'to' => '2026-06-10',
+    ]));
+
+    $response->assertDontSee('- Rp 50,00');
+    $response->assertSee('- Rp 25,50');
+});
+
+test('dashboard calculates income and expense on opening balance date', function () {
+    $user = User::factory()->create();
+    $cash = $user->accounts()->first();
+
+    $cash->update([
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-06-10',
+    ]);
+
+    $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
+    $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'income',
+        'account_id' => $cash->id,
+        'category_id' => $income->id,
+        'amount' => '100.00',
+        'transaction_date' => '2026-06-10',
+        'description' => 'On opening date income',
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($user)->post(route('transactions.store'), [
+        'type' => 'expense',
+        'account_id' => $cash->id,
+        'category_id' => $expense->id,
+        'amount' => '50.00',
+        'transaction_date' => '2026-06-10',
+        'description' => 'On opening date expense',
+    ])->assertSessionHasNoErrors();
+
+    $response = $this->actingAs($user)->get(route('dashboard', [
+        'period' => 'custom',
+        'from' => '2026-06-10',
+        'to' => '2026-06-10',
+    ]));
+
+    $response->assertOk();
+    $response->assertSee('Rp 100');
+    $response->assertSee('Rp 50');
+});
+
+
+test('rejects archived or another users account when creating a transaction', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();
+
     $bank = Account::factory()->for($user)->create([
         'name' => 'Bank',
         'type' => 'bank',
         'opening_balance' => '0.00',
         'opening_balance_date' => '2026-01-01',
     ]);
+
     $bank->update(['archived_at' => now()]);
+
     $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
 
     $this->actingAs($user)->post(route('transactions.store'), [
@@ -508,25 +667,30 @@ test('rejects an archived account and another users account', function () {
 
 test('can keep an archived account on edit but cannot move the transaction to a different archived account', function () {
     $user = User::factory()->create();
+
     $bank = Account::factory()->for($user)->create([
         'name' => 'Bank',
         'type' => 'bank',
         'opening_balance' => '0.00',
         'opening_balance_date' => '2026-01-01',
     ]);
+
     $wallet = Account::factory()->for($user)->create([
         'name' => 'Dompet',
         'type' => 'ewallet',
         'opening_balance' => '0.00',
         'opening_balance_date' => '2026-01-01',
     ]);
+
     $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+
     $transaction = Transaction::factory()->for($user)->create([
         'account_id' => $bank->id,
         'category_id' => $expense->id,
         'amount' => '12.00',
         'transaction_date' => '2026-02-01',
     ]);
+
     $bank->update(['archived_at' => now()]);
     $wallet->update(['archived_at' => now()]);
 
@@ -553,12 +717,14 @@ test('can keep an archived account on edit but cannot move the transaction to a 
 test('filters search sort and paginates transactions together', function () {
     $user = User::factory()->create();
     $cash = $user->accounts()->first();
+
     $bank = Account::factory()->for($user)->create([
         'name' => 'Bank',
         'type' => 'bank',
         'opening_balance' => '0.00',
         'opening_balance_date' => '2026-01-01',
     ]);
+
     $income = $user->categories()->where('type', 'income')->where('is_active', true)->first();
     $expense = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
 
@@ -570,6 +736,7 @@ test('filters search sort and paginates transactions together', function () {
         'amount' => '20.00',
         'transaction_date' => '2026-03-04',
     ]);
+
     Transaction::factory()->for($user)->create([
         'account_id' => $bank->id,
         'category_id' => $expense->id,
@@ -578,6 +745,7 @@ test('filters search sort and paginates transactions together', function () {
         'amount' => '20.00',
         'transaction_date' => '2026-03-04',
     ]);
+
     Transaction::factory()->for($user)->create([
         'account_id' => $cash->id,
         'category_id' => $income->id,
@@ -586,6 +754,7 @@ test('filters search sort and paginates transactions together', function () {
         'amount' => '100.00',
         'transaction_date' => '2026-03-04',
     ]);
+
     Transaction::factory()->for($user)->create([
         'account_id' => $cash->id,
         'category_id' => $expense->id,
@@ -594,6 +763,7 @@ test('filters search sort and paginates transactions together', function () {
         'amount' => '10.00',
         'transaction_date' => '2026-01-02',
     ]);
+
     Transaction::factory()->for($user)->create([
         'account_id' => $cash->id,
         'category_id' => $expense->id,
@@ -645,7 +815,8 @@ test('filters search sort and paginates transactions together', function () {
 
 test('renders the transaction list in English', function () {
     $user = User::factory()->create();
-    app()->setLocale('en');
+
+    $user->update(['locale' => 'en']);
 
     $this->actingAs($user)
         ->get(route('transactions.index'))
