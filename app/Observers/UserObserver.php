@@ -5,7 +5,10 @@ namespace App\Observers;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UserObserver
 {
@@ -31,8 +34,21 @@ class UserObserver
      */
     public function created(User $user): void
     {
-        self::ensureDefaultCategories($user);
-        self::ensureDefaultCashAccount($user);
+        try {
+            self::ensureDefaultCategories($user);
+        } catch (Throwable $exception) {
+            $this->logFailure('default_categories', $exception);
+
+            throw $exception;
+        }
+
+        try {
+            self::ensureDefaultCashAccount($user);
+        } catch (Throwable $exception) {
+            $this->logFailure('default_cash_account', $exception);
+
+            throw $exception;
+        }
     }
 
     public function deleting(User $user): void
@@ -82,5 +98,26 @@ class UserObserver
         if ($missing !== []) {
             $user->categories()->createMany($missing);
         }
+    }
+
+    private function logFailure(string $stage, Throwable $exception): void
+    {
+        $context = [
+            'stage' => 'user_observer.'.$stage,
+            'exception_class' => $exception::class,
+        ];
+
+        if ($exception instanceof QueryException) {
+            $context['sqlstate'] = is_string($exception->errorInfo[0] ?? null)
+                ? $exception->errorInfo[0]
+                : null;
+            $context['database_code'] = is_numeric($exception->errorInfo[1] ?? null)
+                ? (int) $exception->errorInfo[1]
+                : null;
+        } else {
+            $context['error_code'] = $exception->getCode();
+        }
+
+        Log::error('User creation observer failed.', $context);
     }
 }
