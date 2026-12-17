@@ -57,6 +57,22 @@
             </x-card>
 
             <x-card class="p-5 sm:p-6">
+                <section class="mb-6">
+                    <h2 class="text-lg font-semibold text-ink dark:text-mist">{{ __('profile.google_title') }}</h2>
+                    <p class="mt-1 text-sm text-muted dark:text-haze">{{ $user->google_id ? __('profile.google_connected') : __('profile.google_not_connected') }}</p>
+                    @if (! $user->google_id)
+                        <a href="{{ route('auth.google') }}" class="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-line px-4 py-2 text-sm font-medium text-ink transition hover:bg-canvas dark:rounded-[6px] dark:border-line-dark dark:text-mist dark:hover:bg-elevated">
+                            {{ __('profile.google_connect_action') }}
+                        </a>
+                    @endif
+                    @if (session('google_link_error'))
+                        <p class="mt-2 text-sm text-expense-text dark:text-[#E85D5D]">{{ __('auth.google_error') }}</p>
+                    @endif
+                    @if (session('google_linked'))
+                        <p class="mt-2 text-sm text-income-text dark:text-income-bright">{{ __('profile.google_link_success') }}</p>
+                    @endif
+                </section>
+
                 <section>
                     <header>
                         <h2 class="text-lg font-semibold text-ink dark:text-mist">
