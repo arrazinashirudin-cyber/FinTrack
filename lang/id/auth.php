@@ -19,7 +19,7 @@ return [
     'google_continue' => 'Lanjutkan dengan Google',
     'google_error' => 'Tidak dapat menyelesaikan proses Google. Silakan coba lagi atau masuk dengan email dan kata sandi.',
     'or' => 'ATAU',
-    'forgot_intro' => 'Lupa kata sandi? Masukkan alamat emailmu dan kami akan mengirimkan tautan untuk mengatur ulang kata sandi.',
+    'forgot_intro' => 'Lupa kata sandi? Masukkan alamat emailmu. Jika akun terdaftar, petunjuk reset akan dikirim setelah pengiriman email dikonfigurasi.',
     'email_reset_link' => 'Kirim Tautan Reset Kata Sandi',
     'reset_password' => 'Atur Ulang Kata Sandi',
     'confirm_intro' => 'Ini adalah area aman aplikasi. Konfirmasi kata sandimu sebelum melanjutkan.',

@@ -27,6 +27,12 @@
                 {{ __('profile.delete_confirm_description') }}
             </p>
 
+            @if ($user->google_id)
+                <p class="mt-3 text-sm text-muted dark:text-haze">
+                    {{ __('profile.google_password_hint') }}
+                </p>
+            @endif
+
             <div class="mt-6">
                 <x-input-label for="password" :value="__('auth.password_label')" class="sr-only" />
 
@@ -35,6 +41,7 @@
                     name="password"
                     type="password"
                     class="mt-1 block w-3/4"
+                    required
                     :placeholder="__('auth.password_label')"
                 />
 

@@ -32,9 +32,7 @@ class GoogleAuthController extends Controller
         }
 
         try {
-            return Socialite::driver('google')
-                ->scopes(['email', 'profile'])
-                ->redirect();
+            return $this->googleRedirect();
         } catch (Throwable) {
             $request->session()->forget(self::LINK_USER_SESSION_KEY);
 
@@ -132,6 +130,11 @@ class GoogleAuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard', absolute: false));
+    }
+
+    private function googleRedirect(): RedirectResponse
+    {
+        return Socialite::driver('google')->scopes(['email', 'profile'])->redirect();
     }
 
     private function linkGoogleAccount(User $user, string $googleId): ?User

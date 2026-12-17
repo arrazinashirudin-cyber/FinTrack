@@ -149,3 +149,29 @@ test('google identity already linked to another user cannot be attached twice', 
     expect($otherUser->fresh()->google_id)->toBeNull()
         ->and(User::query()->count())->toBe(2);
 });
+
+test('google callback rejects malformed email and missing or non-string provider identifiers', function (array $attributes) {
+    Socialite::fake('google', fakeGoogleUser($attributes));
+
+    $response = $this->get('/auth/google/callback');
+
+    $response->assertRedirect(route('login'));
+    $response->assertSessionHas('google_error', true);
+    $this->assertGuest();
+    expect(User::query()->count())->toBe(0);
+})->with([
+    'invalid email' => [['email' => 'not-an-email']],
+    'empty google id' => [['id' => '']],
+    'non-string google id' => [['id' => 12345]],
+]);
+
+test('user cancellation of google oauth does not create or authenticate an account', function () {
+    Socialite::fake('google', fakeGoogleUser());
+
+    $response = $this->get('/auth/google/callback?error=access_denied');
+
+    $response->assertRedirect(route('login'));
+    $response->assertSessionHas('google_error', true);
+    $this->assertGuest();
+    expect(User::query()->count())->toBe(0);
+});

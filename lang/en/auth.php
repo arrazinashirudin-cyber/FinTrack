@@ -19,7 +19,7 @@ return [
     'google_continue' => 'Continue with Google',
     'google_error' => 'Google sign-in could not be completed. Please try again or use your email and password.',
     'or' => 'OR',
-    'forgot_intro' => 'Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.',
+    'forgot_intro' => 'Forgot your password? Enter your email address. If an account exists, reset instructions will be sent when email delivery is configured.',
     'email_reset_link' => 'Email Password Reset Link',
     'reset_password' => 'Reset Password',
     'confirm_intro' => 'This is a secure area of the application. Please confirm your password before continuing.',
