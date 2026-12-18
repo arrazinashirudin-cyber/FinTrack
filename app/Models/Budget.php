@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Models\Account;
 use App\Support\Rupiah;
 use Database\Factories\BudgetFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -70,6 +70,25 @@ class Budget extends Model
     }
 
     /**
+     * @return Builder<Transaction>
+     */
+    public static function expenseTransactionsForUser(int $userId): Builder
+    {
+        return Transaction::query()
+            ->join('categories', function ($join) use ($userId): void {
+                $join->on('categories.id', '=', 'transactions.category_id')
+                    ->where('categories.user_id', '=', $userId)
+                    ->where('categories.type', '=', 'expense');
+            })
+            ->join('accounts', function ($join) use ($userId): void {
+                $join->on('accounts.id', '=', 'transactions.account_id')
+                    ->where('accounts.user_id', '=', $userId);
+            })
+            ->where('transactions.user_id', $userId)
+            ->whereRaw('transactions.transaction_date >= DATE(accounts.opening_balance_date)');
+    }
+
+    /**
      * @param  Collection<int, Budget>  $budgets
      * @return array<int, int>
      */
@@ -95,41 +114,28 @@ class Budget extends Model
             $end = $end === null || $periodEnd > $end ? $periodEnd : $end;
         }
 
-        $rows = Transaction::query()
-            ->join('categories', function ($join) use ($userId): void {
-                $join->on('categories.id', '=', 'transactions.category_id')
-                    ->where('categories.user_id', '=', $userId)
-                    ->where('categories.type', '=', 'expense');
-            })
-            ->join('accounts', 'accounts.id', '=', 'transactions.account_id')
-            ->where('transactions.user_id', $userId)
-            ->where('accounts.user_id', $userId)
-            ->whereColumn('transactions.transaction_date', '>=', 'accounts.opening_balance_date')
+        $rows = self::expenseTransactionsForUser($userId)
             ->whereIn('transactions.category_id', $budgets->pluck('category_id')->unique()->all())
             ->whereDate('transactions.transaction_date', '>=', $start)
             ->whereDate('transactions.transaction_date', '<=', $end)
-            ->get([
-                'transactions.category_id',
-                'transactions.transaction_date',
-                'transactions.amount',
-            ]);
+            ->select('transactions.category_id', 'transactions.transaction_date')
+            ->selectRaw('SUM(transactions.amount) AS total')
+            ->groupBy('transactions.category_id', 'transactions.transaction_date')
+            ->get();
+
+        $monthlyTotals = [];
+
+        foreach ($rows as $row) {
+            $date = $row->transaction_date instanceof Carbon
+                ? $row->transaction_date->toDateString()
+                : substr((string) $row->transaction_date, 0, 10);
+            $key = $row->category_id.'|'.substr($date, 0, 7);
+            $monthlyTotals[$key] = ($monthlyTotals[$key] ?? 0) + Rupiah::toCents($row->total);
+        }
 
         foreach ($budgets as $budget) {
-            $periodStart = $budget->periodStart()->toDateString();
-            $periodEnd = $budget->periodEnd()->toDateString();
-            $cents = 0;
-
-            foreach ($rows as $row) {
-                $date = $row->transaction_date instanceof Carbon
-                    ? $row->transaction_date->toDateString()
-                    : substr((string) $row->transaction_date, 0, 10);
-
-                if ((int) $row->category_id === $budget->category_id && $date >= $periodStart && $date <= $periodEnd) {
-                    $cents += Rupiah::toCents($row->amount);
-                }
-            }
-
-            $spent[$budget->id] = $cents;
+            $key = $budget->category_id.'|'.$budget->periodStart()->format('Y-m');
+            $spent[$budget->id] = $monthlyTotals[$key] ?? 0;
         }
 
         return $spent;
@@ -140,7 +146,14 @@ class Budget extends Model
      */
     public function usage(int $spentCents): array
     {
-        $budgetCents = Rupiah::toCents($this->amount);
+        return self::usageForCents(Rupiah::toCents($this->amount), $spentCents);
+    }
+
+    /**
+     * @return array{spent: string, remaining: string, percent: int, bar: int, status: string, warning: string|null}
+     */
+    public static function usageForCents(int $budgetCents, int $spentCents): array
+    {
         $percent = $budgetCents === 0 ? 0 : (int) round(($spentCents * 100) / $budgetCents);
         $status = 'safe';
         $warning = null;

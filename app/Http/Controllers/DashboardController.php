@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Rupiah;
@@ -85,6 +85,7 @@ class DashboardController extends Controller
         }
 
         $spending = $this->spendingByCategory($user, $start, $end);
+        $budgetSummary = $this->budgetSummary($user, $now);
         $chartMax = max($incomeCents, $expenseCents, 1);
 
         return view('dashboard', [
@@ -110,6 +111,7 @@ class DashboardController extends Controller
                 ->limit(5)
                 ->get(),
             'spending' => $spending,
+            'budgetSummary' => $budgetSummary,
             'incomePercent' => (int) round(($incomeCents / $chartMax) * 100),
             'expensePercent' => (int) round(($expenseCents / $chartMax) * 100),
             'hasFlow' => $incomeCents > 0 || $expenseCents > 0,
@@ -119,6 +121,83 @@ class DashboardController extends Controller
             'from' => $period === 'custom' ? (string) $request->query('from') : '',
             'to' => $period === 'custom' ? (string) $request->query('to') : '',
         ]);
+    }
+
+    /**
+     * @return array{
+     *     monthLabel: string,
+     *     month: int,
+     *     year: int,
+     *     hasBudgets: bool,
+     *     total: string,
+     *     spent: string,
+     *     remaining: string,
+     *     percent: int,
+     *     bar: int,
+     *     status: string,
+     *     warning: string|null,
+     *     overBudgetCount: int,
+     *     topCategory: array{budget: Budget, usage: array{spent: string, remaining: string, percent: int, bar: int, status: string, warning: string|null}}|null,
+     *     rows: list<array{budget: Budget, usage: array{spent: string, remaining: string, percent: int, bar: int, status: string, warning: string|null}}>
+     * }
+     */
+    private function budgetSummary(User $user, Carbon $now): array
+    {
+        $budgets = $user->budgets()
+            ->with('category')
+            ->where('year', $now->year)
+            ->where('month', $now->month)
+            ->orderBy('id')
+            ->get();
+
+        $spentByBudget = Budget::spentCentsFor($user->id, $budgets);
+        $budgetCents = 0;
+        $spentCents = 0;
+        $overBudgetCount = 0;
+        $rows = [];
+
+        foreach ($budgets as $budget) {
+            $amount = Rupiah::toCents($budget->amount);
+            $spent = $spentByBudget[$budget->id] ?? 0;
+            $usage = $budget->usage($spent);
+
+            $budgetCents += $amount;
+            $spentCents += $spent;
+            $overBudgetCount += $usage['status'] === 'over' ? 1 : 0;
+            $rows[] = [
+                'budget' => $budget,
+                'usage' => $usage,
+            ];
+        }
+
+        usort($rows, function (array $left, array $right): int {
+            $percentComparison = $right['usage']['percent'] <=> $left['usage']['percent'];
+
+            if ($percentComparison !== 0) {
+                return $percentComparison;
+            }
+
+            return Rupiah::toCents($right['usage']['spent']) <=> Rupiah::toCents($left['usage']['spent']);
+        });
+
+        $usage = Budget::usageForCents($budgetCents, $spentCents);
+
+        return [
+            'monthLabel' => $now->copy()->startOfMonth()->translatedFormat('F Y'),
+            'month' => $now->month,
+            'year' => $now->year,
+            'hasBudgets' => $budgets->isNotEmpty(),
+            'total' => Rupiah::fromCents($budgetCents),
+            'spent' => Rupiah::fromCents($spentCents),
+            'remaining' => $usage['remaining'],
+            'percent' => $usage['percent'],
+            'bar' => $usage['bar'],
+            'status' => $usage['status'],
+            'warning' => $usage['warning'],
+            'overBudgetCount' => $overBudgetCount,
+            'topCategory' => $rows[0] ?? null,
+            'rows' => $rows,
+        ];
     }
 
     /**

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\BudgetRequest;
 use App\Models\Budget;
-use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Rupiah;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -129,17 +128,11 @@ class BudgetController extends Controller
         $start = $budget->periodStart()->toDateString();
         $end = $budget->periodEnd()->toDateString();
 
-        $transactions = Transaction::query()
+        $transactions = Budget::expenseTransactionsForUser($budget->user_id)
             ->with('account')
-            ->join('categories', function ($join) use ($budget): void {
-                $join->on('categories.id', '=', 'transactions.category_id')
-                    ->where('categories.user_id', '=', $budget->user_id)
-                    ->where('categories.type', '=', 'expense');
-            })
-            ->where('transactions.user_id', $budget->user_id)
             ->where('transactions.category_id', $budget->category_id)
-            ->whereDate('transactions.transaction_date', '>=', $start)
-            ->whereDate('transactions.transaction_date', '<=', $end)
+            ->where('transactions.transaction_date', '>=', $start)
+            ->where('transactions.transaction_date', '<=', $end)
             ->orderByDesc('transactions.transaction_date')
             ->orderByDesc('transactions.id')
             ->select('transactions.*')

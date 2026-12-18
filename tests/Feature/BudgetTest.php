@@ -142,7 +142,7 @@ test('budget usage counts only expense transactions in the category and month', 
     $user = User::factory()->create();
     $other = User::factory()->create();
     $cash = $user->accounts()->first();
-    $cash->update(['opening_balance_date' => '2026-12-01']);
+    $cash->update(['opening_balance_date' => '2026-12-10']);
     $bank = $user->accounts()->create([
         'name' => 'Bank Anggaran',
         'type' => 'bank',
@@ -166,7 +166,7 @@ test('budget usage counts only expense transactions in the category and month', 
         'category_id' => $food->id,
         'amount' => '40000.25',
         'title' => 'Makan di anggaran',
-        'transaction_date' => '2026-12-05',
+        'transaction_date' => '2026-12-10',
     ])->assertRedirect();
 
     Transaction::factory()->for($user)->create([
@@ -174,6 +174,20 @@ test('budget usage counts only expense transactions in the category and month', 
         'category_id' => $salary->id,
         'amount' => '900000.00',
         'transaction_date' => '2026-12-05',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $food->id,
+        'amount' => '12000.00',
+        'title' => 'Sebelum saldo awal',
+        'transaction_date' => '2026-12-09',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $bank->id,
+        'category_id' => $food->id,
+        'amount' => '5000.25',
+        'title' => 'Belanja rekening lain',
+        'transaction_date' => '2026-12-08',
     ]);
     Transaction::factory()->for($user)->create([
         'account_id' => $cash->id,
@@ -203,14 +217,17 @@ test('budget usage counts only expense transactions in the category and month', 
     $response = $this->actingAs($user)->get(route('budgets.show', $budget));
 
     $response->assertOk();
-    $response->assertViewHas('usage', fn (array $usage): bool => $usage['spent'] === '40000.25'
-        && $usage['remaining'] === '59999.75'
+    $response->assertViewHas('usage', fn (array $usage): bool => $usage['spent'] === '45000.50'
+        && $usage['remaining'] === '54999.50'
         && $usage['status'] === 'safe'
         && $usage['warning'] === null);
     $response->assertSee('Makan di anggaran', false);
+    $response->assertSee('Belanja rekening lain', false);
+    $response->assertDontSee('Sebelum saldo awal', false);
     $response->assertDontSee('Pindah anggaran', false);
     $response->assertDontSee(Rupiah::format('900000.00'), false);
     $response->assertDontSee(Rupiah::format('15000.00'), false);
+    $response->assertDontSee(Rupiah::format('12000.00'), false);
     $response->assertDontSee(Rupiah::format('888888.00'), false);
     $response->assertDontSee(Rupiah::format('123456.78'), false);
 });

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Budget;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -977,6 +978,53 @@ test('imported expense transaction appears in dashboard', function () {
     $response->assertOk();
     $response->assertSee('75.000');
     $response->assertSee('Makan Siang');
+});
+
+test('CSV imported expense updates its matching budget', function () {
+    $user = User::factory()->create();
+    $account = $user->accounts()->first();
+    $account->update(['opening_balance_date' => '2026-12-10']);
+    $category = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+    $budget = Budget::factory()->for($user)->create([
+        'category_id' => $category->id,
+        'year' => 2026,
+        'month' => 12,
+        'amount' => '50000.00',
+    ]);
+
+    $csv = "date,amount,type,title,account,category\n2026-12-10,12345.67,expense,Impor anggaran,".$account->name.','.$category->name."\n";
+
+    $this->actingAs($user)->post(route('transactions.import'), [
+        'csv_file' => uploadCsv($csv),
+    ])->assertOk();
+
+    $token = getBatchToken();
+
+    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+        'confirm' => '1',
+        'mapping' => [
+            'transaction_date' => '0',
+            'amount' => '1',
+            'type' => '2',
+            'title' => '3',
+            'account' => '4',
+            'category' => '5',
+        ],
+        'import_batch_token' => $token,
+    ])->assertOk();
+
+    $response = $this->actingAs($user)->get(route('budgets.show', $budget));
+
+    $response->assertOk();
+    $response->assertViewHas('usage', fn (array $usage): bool => $usage['spent'] === '12345.67');
+    $response->assertSee('Impor anggaran', false);
+    $this->assertDatabaseHas('transactions', [
+        'user_id' => $user->id,
+        'account_id' => $account->id,
+        'category_id' => $category->id,
+        'amount' => '12345.67',
+        'transaction_date' => '2026-12-10',
+    ]);
 });
 
 test('imported transactions appear in analytics', function () {

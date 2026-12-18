@@ -105,6 +105,147 @@
         </article>
 
         <x-card>
+            <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-4 dark:border-line-dark">
+                <div>
+                    <h3 class="text-base font-semibold text-ink dark:text-mist">{{ __('dashboard.budget_overview') }}</h3>
+                    <p class="mt-1 text-sm text-muted dark:text-haze">{{ $budgetSummary['monthLabel'] }}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-button variant="ghost" :href="route('budgets.index', ['year' => $budgetSummary['year'], 'month' => $budgetSummary['month']])">
+                        <x-icon name="budget" class="h-4 w-4" />
+                        {{ __('budgets.title') }}
+                    </x-button>
+                    @if ($budgetSummary['hasBudgets'])
+                        <x-button variant="secondary" :href="route('budgets.create', ['year' => $budgetSummary['year'], 'month' => $budgetSummary['month']])">
+                            {{ __('budgets.add') }}
+                        </x-button>
+                    @endif
+                </div>
+            </div>
+
+            @if (! $budgetSummary['hasBudgets'])
+                <x-empty-state
+                    :title="__('dashboard.budget_empty')"
+                    :href="route('budgets.create', ['year' => $budgetSummary['year'], 'month' => $budgetSummary['month']])"
+                    :action="__('dashboard.budget_empty_action')"
+                />
+            @else
+                @php
+                    $budgetStatusTone = match ($budgetSummary['status']) {
+                        'over' => 'expense',
+                        'near' => 'warning',
+                        default => 'income',
+                    };
+                @endphp
+
+                <div class="flex flex-col gap-5 px-5 py-5">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div>
+                            <p class="text-xs font-medium text-muted dark:text-haze">{{ __('budgets.total_amount') }}</p>
+                            <p class="mt-1 text-lg font-semibold tabular-nums text-ink dark:text-mist">
+                                <span x-show="!hidden">{{ \App\Support\Rupiah::format($budgetSummary['total']) }}</span>
+                                <span x-show="hidden" x-cloak>••••</span>
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-medium text-muted dark:text-haze">{{ __('budgets.total_spent') }}</p>
+                            <p class="mt-1 text-lg font-semibold tabular-nums text-ink dark:text-mist">
+                                <span x-show="!hidden">{{ \App\Support\Rupiah::format($budgetSummary['spent']) }}</span>
+                                <span x-show="hidden" x-cloak>••••</span>
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-medium text-muted dark:text-haze">{{ __('budgets.total_remaining') }}</p>
+                            <p class="mt-1 text-lg font-semibold tabular-nums text-ink dark:text-mist">
+                                <span x-show="!hidden">{{ \App\Support\Rupiah::format($budgetSummary['remaining']) }}</span>
+                                <span x-show="hidden" x-cloak>••••</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-2 border-t border-line pt-4 dark:border-line-dark">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <span class="font-medium text-ink dark:text-mist">{{ __('budgets.progress') }}</span>
+                            <span class="flex items-center gap-2">
+                                <span class="font-semibold tabular-nums text-ink dark:text-mist">{{ $budgetSummary['percent'] }}%</span>
+                                <x-badge :tone="$budgetStatusTone">{{ __('budgets.statuses.'.$budgetSummary['status']) }}</x-badge>
+                            </span>
+                        </div>
+                        <div
+                            class="h-2 overflow-hidden rounded-full bg-canvas dark:rounded-[2px] dark:bg-elevated"
+                            role="img"
+                            aria-label="{{ __('budgets.progress') }} {{ $budgetSummary['percent'] }}%"
+                        >
+                            <div class="h-full rounded-full bg-ink transition-[width] duration-300 dark:rounded-[2px] dark:bg-mist" style="width: {{ $budgetSummary['bar'] }}%"></div>
+                        </div>
+                        <div class="flex flex-wrap justify-between gap-2 text-xs text-muted dark:text-haze">
+                            @if ($budgetSummary['topCategory'])
+                                <span>
+                                    {{ __('dashboard.budget_top_category') }}:
+                                    <strong class="font-medium text-ink dark:text-mist">{{ $budgetSummary['topCategory']['budget']->category->name }}</strong>
+                                    ({{ $budgetSummary['topCategory']['usage']['percent'] }}%)
+                                </span>
+                            @endif
+                            <span>{{ __('dashboard.budget_over_limit_count', ['count' => $budgetSummary['overBudgetCount']]) }}</span>
+                        </div>
+                        @if ($budgetSummary['warning'])
+                            <p class="text-xs font-medium text-muted dark:text-haze">{{ __('budgets.warnings.'.$budgetSummary['warning']) }}</p>
+                        @endif
+                    </div>
+
+                    <div class="flex flex-col divide-y divide-line dark:divide-line-dark">
+                        @foreach ($budgetSummary['rows'] as $row)
+                            @php
+                                $rowStatusTone = match ($row['usage']['status']) {
+                                    'over' => 'expense',
+                                    'near' => 'warning',
+                                    default => 'income',
+                                };
+                            @endphp
+                            <div class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-medium text-ink dark:text-mist">{{ $row['budget']->category->name }}</span>
+                                        <x-badge :tone="$rowStatusTone">{{ __('budgets.statuses.'.$row['usage']['status']) }}</x-badge>
+                                    </div>
+                                    <div class="mt-2 grid grid-cols-3 gap-3 text-xs text-muted dark:text-haze">
+                                        <div>
+                                            <span class="block">{{ __('budgets.amount') }}</span>
+                                            <span class="font-medium tabular-nums text-ink dark:text-mist">
+                                                <span x-show="!hidden">{{ \App\Support\Rupiah::format($row['budget']->amount) }}</span>
+                                                <span x-show="hidden" x-cloak>••••</span>
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span class="block">{{ __('budgets.spent') }}</span>
+                                            <span class="font-medium tabular-nums text-ink dark:text-mist">
+                                                <span x-show="!hidden">{{ \App\Support\Rupiah::format($row['usage']['spent']) }}</span>
+                                                <span x-show="hidden" x-cloak>••••</span>
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span class="block">{{ __('budgets.remaining') }}</span>
+                                            <span class="font-medium tabular-nums text-ink dark:text-mist">
+                                                <span x-show="!hidden">{{ \App\Support\Rupiah::format($row['usage']['remaining']) }}</span>
+                                                <span x-show="hidden" x-cloak>••••</span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3 sm:w-44">
+                                    <div class="h-2 flex-1 overflow-hidden rounded-full bg-canvas dark:rounded-[2px] dark:bg-elevated" role="img" aria-label="{{ $row['budget']->category->name }} {{ $row['usage']['percent'] }}%">
+                                        <div class="h-full rounded-full bg-ink dark:rounded-[2px] dark:bg-mist" style="width: {{ $row['usage']['bar'] }}%"></div>
+                                    </div>
+                                    <span class="w-12 text-right text-xs font-medium tabular-nums text-ink dark:text-mist">{{ $row['usage']['percent'] }}%</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+        </x-card>
+
+        <x-card>
             <div class="border-b border-line px-5 py-4 dark:border-line-dark">
                 <h3 class="text-base font-semibold text-ink dark:text-mist">{{ __('dashboard.accounts') }}</h3>
                 <p class="mt-1 text-sm text-muted dark:text-haze">{{ __('dashboard.accounts_hint') }}</p>

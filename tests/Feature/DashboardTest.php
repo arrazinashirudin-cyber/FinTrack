@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Rupiah;
@@ -91,6 +92,187 @@ test('dashboard calculates only current month income, expense, and balance for t
     $response->assertSee('Rp 110.000,50');
     $response->assertDontSee('9.999.999');
     $response->assertDontSee('Pemasukan Orang Lain');
+});
+
+test('dashboard summarizes current month budgets with the shared expense rules', function () {
+    $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
+
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $cash = $user->accounts()->first();
+    $cash->update(['opening_balance_date' => '2026-12-10']);
+    $bank = $user->accounts()->create([
+        'name' => 'Bank Anggaran Dashboard',
+        'type' => 'bank',
+        'opening_balance' => '0.00',
+        'opening_balance_date' => '2026-01-01',
+    ]);
+    $food = $user->categories()->where('name', 'Makanan')->first();
+    $transport = $user->categories()->where('name', 'Transportasi')->first();
+    $income = $user->categories()->where('type', 'income')->first();
+    $otherCategory = $other->categories()->create([
+        'name' => 'Anggaran Privat',
+        'type' => 'expense',
+        'is_active' => true,
+    ]);
+
+    Budget::factory()->for($user)->create([
+        'category_id' => $food->id,
+        'year' => 2026,
+        'month' => 12,
+        'amount' => '1000.00',
+    ]);
+    Budget::factory()->for($user)->create([
+        'category_id' => $transport->id,
+        'year' => 2026,
+        'month' => 12,
+        'amount' => '500.00',
+    ]);
+    Budget::factory()->for($user)->create([
+        'category_id' => $food->id,
+        'year' => 2026,
+        'month' => 11,
+        'amount' => '5000.00',
+    ]);
+    Budget::factory()->for($other)->create([
+        'category_id' => $otherCategory->id,
+        'year' => 2026,
+        'month' => 12,
+        'amount' => '90000.00',
+    ]);
+
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $food->id,
+        'amount' => '400.00',
+        'transaction_date' => '2026-12-10',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $food->id,
+        'amount' => '200.00',
+        'transaction_date' => '2026-12-09',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $bank->id,
+        'category_id' => $food->id,
+        'amount' => '100.00',
+        'transaction_date' => '2026-12-05',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $bank->id,
+        'category_id' => $transport->id,
+        'amount' => '600.00',
+        'transaction_date' => '2026-12-31',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $bank->id,
+        'category_id' => $income->id,
+        'amount' => '9000.00',
+        'transaction_date' => '2026-12-15',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $bank->id,
+        'category_id' => $food->id,
+        'amount' => '800.00',
+        'transaction_date' => '2027-01-01',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'account_id' => $cash->id,
+        'category_id' => $food->id,
+        'amount' => '700.00',
+        'transaction_date' => '2026-11-15',
+    ]);
+    Transaction::factory()->for($other)->create([
+        'category_id' => $otherCategory->id,
+        'amount' => '99999.00',
+        'transaction_date' => '2026-12-15',
+    ]);
+
+    $response = $this->actingAs($user)->get(route('dashboard', ['period' => 'last_month']));
+
+    $response->assertOk();
+    $response->assertViewHas('budgetSummary', function (array $summary): bool {
+        return $summary['monthLabel'] === 'Desember 2026'
+            && $summary['total'] === '1500.00'
+            && $summary['spent'] === '1100.00'
+            && $summary['remaining'] === '400.00'
+            && $summary['percent'] === 73
+            && $summary['status'] === 'safe'
+            && $summary['overBudgetCount'] === 1
+            && count($summary['rows']) === 2
+            && $summary['topCategory']['budget']->category->name === 'Transportasi'
+            && $summary['topCategory']['usage']['percent'] === 120;
+    });
+    $response->assertSee('Ringkasan anggaran', false);
+    $response->assertSee('Transportasi', false);
+    $response->assertSee('120%', false);
+    $response->assertSee('Makanan', false);
+    $response->assertSee('Melebihi anggaran', false);
+    $response->assertDontSee('Anggaran Privat', false);
+});
+
+test('dashboard shows budgets with no transactions and reports usage above one hundred percent', function () {
+    $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
+
+    $user = User::factory()->create();
+    $food = $user->categories()->where('name', 'Makanan')->first();
+    $transport = $user->categories()->where('name', 'Transportasi')->first();
+    $user->accounts()->first()->update(['opening_balance_date' => '2026-12-01']);
+
+    Budget::factory()->for($user)->create([
+        'category_id' => $food->id,
+        'year' => 2026,
+        'month' => 12,
+        'amount' => '100.00',
+    ]);
+    Budget::factory()->for($user)->create([
+        'category_id' => $transport->id,
+        'year' => 2026,
+        'month' => 12,
+        'amount' => '10.00',
+    ]);
+    Transaction::factory()->for($user)->create([
+        'category_id' => $food->id,
+        'amount' => '150.25',
+        'transaction_date' => '2026-12-15',
+    ]);
+
+    $response = $this->actingAs($user)->get(route('dashboard'));
+
+    $response->assertOk();
+    $response->assertViewHas('budgetSummary', function (array $summary): bool {
+        return $summary['total'] === '110.00'
+            && $summary['spent'] === '150.25'
+            && $summary['remaining'] === '-40.25'
+            && $summary['percent'] === 137
+            && $summary['rows'][0]['budget']->category->name === 'Makanan'
+            && $summary['rows'][0]['usage']['percent'] === 150
+            && $summary['rows'][1]['usage']['spent'] === '0.00';
+    });
+    $response->assertSee('137%', false);
+    $response->assertSee('150%', false);
+    $response->assertSee('Makanan', false);
+    $response->assertSee('Transportasi', false);
+});
+
+test('dashboard offers to create a budget when the current month has none', function () {
+    $this->travelTo(CarbonImmutable::create(2026, 12, 15, 10, 0, 0, 'Asia/Jakarta'));
+
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)->get(route('dashboard'));
+
+    $response->assertOk();
+    $response->assertViewHas('budgetSummary', fn (array $summary): bool => ! $summary['hasBudgets']
+        && $summary['total'] === '0.00'
+        && $summary['spent'] === '0.00'
+        && $summary['remaining'] === '0.00'
+        && $summary['percent'] === 0
+        && $summary['rows'] === []);
+    $response->assertSee('Belum ada anggaran untuk bulan ini.', false);
+    $response->assertSee('Buat anggaran pertama', false);
+    $response->assertSee(e(route('budgets.create', ['year' => 2026, 'month' => 12])), false);
 });
 
 test('dashboard displays negative net balance accurately when monthly expense exceeds income', function () {
