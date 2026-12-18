@@ -17,4 +17,7 @@ return [
     'login' => 'Masuk',
     'register' => 'Daftar',
     'categories_count' => ':count kategori',
+    'open_drawer' => 'Buka menu',
+    'close_drawer' => 'Tutup menu',
+    'appearance' => 'Tampilan',
 ];

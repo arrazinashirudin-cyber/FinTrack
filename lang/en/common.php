@@ -17,4 +17,7 @@ return [
     'login' => 'Log in',
     'register' => 'Register',
     'categories_count' => ':count categories',
+    'open_drawer' => 'Open menu',
+    'close_drawer' => 'Close menu',
+    'appearance' => 'Appearance',
 ];

@@ -148,7 +148,7 @@
                             </div>
                         </div>
                     @empty
-                        <x-empty-state :title="__('analytics.no_income')" />
+                        <x-empty-state variant="chart" chartType="income" :title="__('analytics.no_income')" />
                     @endforelse
                 </div>
 
@@ -177,7 +177,7 @@
                             </div>
                         </div>
                     @empty
-                        <x-empty-state :title="__('analytics.no_income')" />
+                        <x-empty-state variant="chart" chartType="income" :title="__('analytics.no_income')" />
                     @endforelse
                 </div>
             </x-card>
@@ -208,7 +208,7 @@
                             </div>
                         </div>
                     @empty
-                        <x-empty-state :title="__('analytics.no_expense')" />
+                        <x-empty-state variant="chart" chartType="expense" :title="__('analytics.no_expense')" />
                     @endforelse
                 </div>
 
@@ -237,7 +237,7 @@
                             </div>
                         </div>
                     @empty
-                        <x-empty-state :title="__('analytics.no_expense')" />
+                        <x-empty-state variant="chart" chartType="expense" :title="__('analytics.no_expense')" />
                     @endforelse
                 </div>
             </x-card>
@@ -336,7 +336,7 @@
                     </div>
                 </div>
             @else
-                <x-empty-state :title="__('analytics.no_trend')" />
+                <x-empty-state variant="chart" :title="__('analytics.no_trend')" />
             @endif
         </x-card>
 

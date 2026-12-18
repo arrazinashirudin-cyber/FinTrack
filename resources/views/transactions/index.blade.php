@@ -9,6 +9,10 @@
                 <x-icon name="plus" class="h-4 w-4" />
                 {{ __('transactions.add') }}
             </x-button>
+            <x-button :href="route('transactions.import')">
+                <x-icon name="upload" class="h-4 w-4" />
+                {{ __('transactions.import_csv') }}
+            </x-button>
         </div>
     </x-slot>
 

@@ -16,8 +16,8 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="bg-canvas font-sans text-ink antialiased dark:bg-night dark:text-mist">
-        <div class="min-h-screen md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
+    <body class="bg-canvas font-sans text-ink antialiased dark:bg-night dark:text-mist" x-data="{ drawerOpen: false }" @keydown.escape.window="drawerOpen = false">
+        <div class="min-h-screen md:grid md:grid-cols-[var(--sidebar-width,15rem)_minmax(0,1fr)]">
             @include('layouts.navigation')
 
             <div class="flex min-w-0 flex-col pb-24 md:pb-0">
@@ -46,6 +46,8 @@
                 </main>
             </div>
         </div>
+
+        @include('layouts.partials.mobile-drawer')
 
         @include('layouts.partials.bottom-nav')
     </body>

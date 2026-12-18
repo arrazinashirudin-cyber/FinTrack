@@ -9,6 +9,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\TransactionImportController;
 use App\Http\Controllers\TransferController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,7 +21,7 @@ Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('aut
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware(['auth', 'verified'])
+    ->middleware(['auth'])
     ->name('dashboard');
 
 Route::patch('/locale', [ProfileController::class, 'updateLocale'])->name('locale.update');
@@ -32,6 +33,13 @@ Route::middleware('auth')->group(function () {
 
     Route::resource('transactions', TransactionController::class);
     Route::resource('transfers', TransferController::class);
+
+    Route::post('transactions/import', [TransactionImportController::class, 'importUpload'])
+        ->middleware('auth')
+        ->name('transactions.import');
+    Route::post('transactions/import/confirm', [TransactionImportController::class, 'importConfirm'])
+        ->middleware('auth')
+        ->name('transactions.import.confirm');
 
     Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
     Route::resource('budgets', BudgetController::class);
