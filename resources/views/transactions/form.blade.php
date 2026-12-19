@@ -45,9 +45,45 @@
         </div>
 
         <div class="flex flex-col gap-1">
-            <x-input-label for="amount" :value="__('transactions.amount')" />
-            <x-text-input id="amount" name="amount" type="number" step="0.01" min="0.01" class="tabular-nums" :value="old('amount', $transaction->amount)" required />
+            <div class="flex items-center justify-between gap-3">
+                <x-input-label for="amount" :value="__('transactions.amount')" />
+                <button type="button" id="calculator-toggle" aria-expanded="false" aria-controls="transaction-calculator" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm font-medium text-ink transition hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink dark:border-line-dark dark:bg-elevated dark:text-mist dark:hover:bg-[#23272F] dark:focus-visible:outline-mist">
+                    <span aria-hidden="true">±</span>
+                    {{ __('transactions.calculator.open') }}
+                </button>
+            </div>
+            <x-text-input id="amount" name="amount" type="text" inputmode="decimal" maxlength="20" data-amount-input class="tabular-nums" :value="old('amount', $transaction->amount)" required />
             <x-input-error :messages="$errors->get('amount')" />
+
+            <section id="transaction-calculator" aria-label="{{ __('transactions.calculator.title') }}" class="mt-2 hidden rounded-lg border border-line bg-canvas p-3 dark:border-line-dark dark:bg-[#111317]" data-max-amount="9999999999999.99" data-error-invalid="{{ __('transactions.calculator.invalid') }}" data-error-zero="{{ __('transactions.calculator.divide_by_zero') }}" data-error-range="{{ __('transactions.calculator.out_of_range') }}" data-error-result="{{ __('transactions.calculator.invalid_result') }}">
+                <div class="mb-3 flex items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1 text-right" aria-live="polite" aria-atomic="true">
+                        <p id="calculator-expression" class="min-h-5 break-all text-sm tabular-nums text-muted dark:text-haze"></p>
+                        <p id="calculator-result" class="min-h-8 break-all text-xl font-semibold tabular-nums text-ink dark:text-mist">0</p>
+                        <p id="calculator-error" class="min-h-5 text-xs text-ink dark:text-mist" role="status"></p>
+                    </div>
+                    <button type="button" id="calculator-close" class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-ink dark:text-haze dark:hover:bg-elevated dark:focus-visible:outline-mist" aria-label="{{ __('transactions.calculator.close') }}">×</button>
+                </div>
+
+                <div class="grid grid-cols-4 gap-2" aria-label="{{ __('transactions.calculator.keypad') }}">
+                    @foreach (['7', '8', '9', 'delete', '4', '5', '6', '/', '1', '2', '3', '*', '0', '.', 'clear', '-', '+'] as $key)
+                        <button type="button" data-calculator-key="{{ $key }}" class="min-h-11 rounded-md border border-line bg-surface text-base font-medium text-ink transition hover:bg-[#ECEEF1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink dark:border-line-dark dark:bg-elevated dark:text-mist dark:hover:bg-[#292D35] dark:focus-visible:outline-mist {{ in_array($key, ['+', '-', '*', '/', 'delete', 'clear'], true) ? 'text-sm' : '' }}">
+                            @switch($key)
+                                @case('delete') {{ __('transactions.calculator.delete') }} @break
+                                @case('clear') {{ __('transactions.calculator.clear') }} @break
+                                @case('*') × @break
+                                @case('/') ÷ @break
+                                @case('.') , @break
+                                @default {{ $key }}
+                            @endswitch
+                        </button>
+                    @endforeach
+                    <button type="button" id="calculator-use-result" disabled class="col-span-4 min-h-11 rounded-md bg-ink px-4 text-sm font-semibold text-white transition hover:bg-[#363B44] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 dark:bg-mist dark:text-ink dark:hover:bg-white dark:focus-visible:outline-mist">
+                        {{ __('transactions.calculator.use_result') }}
+                    </button>
+                </div>
+                <p class="mt-2 text-xs text-muted dark:text-haze">{{ __('transactions.calculator.keyboard_hint') }}</p>
+            </section>
         </div>
 
         <div class="flex flex-col gap-1">

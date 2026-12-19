@@ -3,7 +3,9 @@
 use App\Models\Budget;
 use App\Models\Transaction;
 use App\Models\User;
+use Illuminate\Foundation\Testing\TestCase as LaravelTestCase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Testing\TestResponse;
 
 function makeCsv(array $rows, string $delimiter = ','): string
 {
@@ -30,6 +32,17 @@ function getBatchToken(): ?string
     return $data['batch_token'] ?? null;
 }
 
+function confirmCsvImport(LaravelTestCase $test, array $payload): TestResponse
+{
+    $response = $test->post(route('transactions.import.confirm'), $payload);
+
+    if ($response->headers->get('Location') === route('transactions.import.result')) {
+        return $test->get(route('transactions.import.result'));
+    }
+
+    return $response;
+}
+
 test('guests cannot access CSV import upload', function () {
     $response = $this->post(route('transactions.import'), [
         'csv_file' => uploadCsv('date,amount,type,title,account,category'),
@@ -38,14 +51,70 @@ test('guests cannot access CSV import upload', function () {
     $response->assertRedirect(route('login'));
 });
 
+test('guests cannot access the CSV import page', function () {
+    $this->get(route('transactions.import.form'))
+        ->assertRedirect(route('login'));
+});
+
+test('authenticated users can open CSV import and return to the owned preview', function () {
+    $user = User::factory()->create();
+    $csv = makeCsv([
+        ['date', 'amount', 'type', 'title', 'account', 'category'],
+        ['2026-12-01', '100000', 'expense', 'Makan Siang', $user->accounts()->first()->name, $user->categories()->where('type', 'expense')->where('is_active', true)->first()->name],
+    ]);
+
+    $this->actingAs($user)->get(route('transactions.import.form'))
+        ->assertOk()
+        ->assertSee('enctype="multipart/form-data"', false)
+        ->assertSee(route('transactions.import'), false);
+
+    $this->post(route('transactions.import'), ['csv_file' => uploadCsv($csv)])
+        ->assertOk()
+        ->assertSee('Makan Siang');
+
+    $this->get(route('transactions.import.form'))
+        ->assertOk()
+        ->assertSee('Makan Siang')
+        ->assertSee(route('transactions.import.confirm'));
+});
+
 test('guests cannot access CSV import confirm', function () {
-    $response = $this->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this, [
         'confirm' => '1',
         'mapping' => [],
         'import_batch_token' => 'fake-token',
     ]);
 
     $response->assertRedirect(route('login'));
+});
+
+test('import session cannot be confirmed by another user', function () {
+    $owner = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $account = $owner->accounts()->first();
+    $category = $owner->categories()->where('type', 'expense')->where('is_active', true)->first();
+    $csv = "date,amount,type,title,account,category\n2026-12-01,100000,expense,Private import,".$account->name.','.$category->name."\n";
+
+    $this->actingAs($owner)->post(route('transactions.import'), [
+        'csv_file' => uploadCsv($csv),
+    ])->assertOk();
+
+    $token = getBatchToken();
+
+    $this->actingAs($otherUser)->post(route('transactions.import.confirm'), [
+        'confirm' => '0',
+        'mapping' => [
+            'transaction_date' => '0',
+            'amount' => '1',
+            'type' => '2',
+            'account' => '4',
+            'category' => '5',
+        ],
+        'import_batch_token' => $token,
+    ])->assertRedirect(route('transactions.index'))
+        ->assertSessionHas('error', __('transactions.import_unauthorized'));
+
+    $this->assertDatabaseCount('transactions', 0);
 });
 
 test('can upload a valid CSV file and see preview', function () {
@@ -68,6 +137,76 @@ test('can upload a valid CSV file and see preview', function () {
     $response->assertSee('Makan Siang');
     $response->assertSee('Transportasi');
     $response->assertSee('2 baris');
+});
+
+test('mapping and confirmation persist selected transactions into the database', function () {
+    $user = User::factory()->create();
+    $account = $user->accounts()->first();
+    $category = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
+    $csv = "date,amount,type,title,account,category\n2026-12-01,123456,expense,Impor tersimpan,Account CSV,Category CSV\n";
+
+    $preview = $this->actingAs($user)->post(route('transactions.import'), [
+        'csv_file' => uploadCsv($csv),
+    ]);
+    $preview->assertOk();
+    $preview->assertSee('name="confirm" value="0"', false)
+        ->assertSee('name="import_batch_token"', false);
+
+    $batchToken = session('fintrack_import_data.batch_token');
+    expect($batchToken)->not->toBeNull();
+
+    $mapping = [
+        'transaction_date' => '0',
+        'amount' => '1',
+        'type' => '2',
+        'title' => '3',
+        'description' => '',
+        'account' => '4',
+        'category' => '5',
+    ];
+
+    $review = confirmCsvImport($this, [
+        'confirm' => '0',
+        'import_batch_token' => $batchToken,
+        'mapping' => $mapping,
+        'target_account_id' => $account->id,
+        'target_category_id' => $category->id,
+    ]);
+
+    $review->assertOk()
+        ->assertSee('id="csv-import-confirm"', false)
+        ->assertSee('x-bind:disabled="submitting"', false)
+        ->assertSee(__('transactions.import_processing'))
+        ->assertSee('name="mapping[transaction_date]" value="0"', false)
+        ->assertSee('name="mapping[account]" value="4"', false)
+        ->assertSee('name="target_account_id" value="'.$account->id.'"', false)
+        ->assertSee('name="target_category_id" value="'.$category->id.'"', false);
+
+    $this->assertDatabaseCount('transactions', 0);
+
+    $result = $this->post(route('transactions.import.confirm'), [
+        'confirm' => '1',
+        'import_batch_token' => $batchToken,
+        'mapping' => $mapping,
+        'target_account_id' => $account->id,
+        'target_category_id' => $category->id,
+    ]);
+
+    $result->assertRedirect(route('transactions.import.result'));
+    $result = $this->get(route('transactions.import.result'));
+
+    $result->assertOk()
+        ->assertSee('Impor CSV Berhasil!')
+        ->assertSee('1 berhasil, 0 gagal, dan 0 duplikat dilewati.');
+
+    $this->assertDatabaseCount('transactions', 1);
+    $this->assertDatabaseHas('transactions', [
+        'user_id' => $user->id,
+        'account_id' => $account->id,
+        'category_id' => $category->id,
+        'amount' => '123456.00',
+        'title' => 'Impor tersimpan',
+    ]);
 });
 
 test('empty CSV file is rejected', function () {
@@ -254,10 +393,7 @@ test('column mapping is applied correctly', function () {
 
 test('missing required mapping shows error', function () {
     $user = User::factory()->create();
-    $account = $user->accounts()->first();
-    $category = $user->categories()->where('type', 'expense')->where('is_active', true)->first();
-
-    $csv = "date,amount,type,title,account,category\n2026-12-01,100000,expense,Makan,".$account->name.','.$category->name."\n";
+    $csv = "date,amount,type,title,account,category\n2026-12-01,100000,expense,Makan,CSV Account,CSV Category\n";
 
     $this->actingAs($user)->post(route('transactions.import'), [
         'csv_file' => uploadCsv($csv),
@@ -265,25 +401,24 @@ test('missing required mapping shows error', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
-        'confirm' => '1',
+    $response = confirmCsvImport($this->actingAs($user), [
+        'confirm' => '0',
         'mapping' => [
             'transaction_date' => '0',
             'amount' => '1',
             'type' => '2',
             'title' => '3',
-            'account' => '4',
-            'category' => '5',
+            'account' => '',
+            'category' => '',
         ],
         'import_batch_token' => $token,
     ]);
 
-    $response->assertSessionHasNoErrors();
-    $this->assertDatabaseHas('transactions', [
-        'title' => 'Makan',
-        'amount' => '100000.00',
-        'transaction_date' => '2026-12-01',
-    ]);
+    $response->assertRedirect();
+    $this->get(route('transactions.import.form'))
+        ->assertOk()
+        ->assertSee('Pemetaan berikut wajib diisi: Akun, Kategori.');
+    $this->assertDatabaseCount('transactions', 0);
 });
 
 test('valid date formats are accepted', function () {
@@ -302,7 +437,7 @@ test('valid date formats are accepted', function () {
     $token = session('fintrack_import_data.batch_token');
     expect($token)->not->toBeNull();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -336,7 +471,7 @@ test('invalid date is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -351,6 +486,8 @@ test('invalid date is rejected', function () {
 
     $response->assertOk();
     $response->assertSee('Tidak Valid');
+    $response->assertSee(__('transactions.import_all_failed', ['count' => 1]));
+    $this->assertDatabaseCount('transactions', 0);
 });
 
 test('Indonesian amount format is parsed correctly', function () {
@@ -366,7 +503,7 @@ test('Indonesian amount format is parsed correctly', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -399,7 +536,7 @@ test('international amount format is parsed correctly', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -432,7 +569,7 @@ test('zero amount is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -462,7 +599,7 @@ test('negative amount is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -492,7 +629,7 @@ test('amount with more than 2 decimals is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -522,7 +659,7 @@ test('invalid transaction type is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -553,7 +690,7 @@ test('title longer than 120 characters is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -582,7 +719,7 @@ test('account not owned by user is rejected', function () {
 
     $token = session('fintrack_import_data.batch_token');
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -613,7 +750,7 @@ test('archived account is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -644,7 +781,7 @@ test('category not owned by user is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -675,7 +812,7 @@ test('inactive category is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -705,7 +842,7 @@ test('category type mismatch is rejected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -743,7 +880,7 @@ test('duplicate transaction is detected', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -781,7 +918,7 @@ test('duplicate transaction can be skipped', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -819,16 +956,27 @@ test('duplicate transaction can be imported when user chooses', function () {
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $mapping = [
+        'transaction_date' => '0',
+        'amount' => '1',
+        'type' => '2',
+        'title' => '3',
+        'account' => '4',
+        'category' => '5',
+    ];
+
+    $review = confirmCsvImport($this->actingAs($user), [
+        'confirm' => '0',
+        'mapping' => $mapping,
+        'import_batch_token' => $token,
+    ]);
+    $review->assertOk()
+        ->assertSee('name="duplicate_choices[dup_2]"', false)
+        ->assertSee('form="csv-import-confirm"', false);
+
+    $response = confirmCsvImport($this, [
         'confirm' => '1',
-        'mapping' => [
-            'transaction_date' => '0',
-            'amount' => '1',
-            'type' => '2',
-            'title' => '3',
-            'account' => '4',
-            'category' => '5',
-        ],
+        'mapping' => $mapping,
         'import_batch_token' => $token,
         'duplicate_choices' => ['dup_2' => 'import'],
     ]);
@@ -850,7 +998,7 @@ test('two valid transactions with same amount and date but different titles can 
 
     $token = getBatchToken();
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -880,7 +1028,7 @@ test('double submission does not create duplicate transactions', function () {
 
     $token = getBatchToken();
 
-    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -895,7 +1043,7 @@ test('double submission does not create duplicate transactions', function () {
 
     $this->assertDatabaseCount('transactions', 1);
 
-    $response = $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    $response = confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -926,7 +1074,7 @@ test('imported transactions appear in dashboard', function () {
 
     $token = getBatchToken();
 
-    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -960,7 +1108,7 @@ test('imported expense transaction appears in dashboard', function () {
 
     $token = getBatchToken();
 
-    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -1000,7 +1148,7 @@ test('CSV imported expense updates its matching budget', function () {
 
     $token = getBatchToken();
 
-    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -1040,7 +1188,7 @@ test('imported transactions appear in analytics', function () {
 
     $token = getBatchToken();
 
-    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -1073,7 +1221,7 @@ test('imported transactions belong to correct user and account', function () {
 
     $token = getBatchToken();
 
-    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',
@@ -1109,7 +1257,7 @@ test('transaction cannot manipulate user_id through import', function () {
 
     $token = getBatchToken();
 
-    $this->actingAs($user)->post(route('transactions.import.confirm'), [
+    confirmCsvImport($this->actingAs($user), [
         'confirm' => '1',
         'mapping' => [
             'transaction_date' => '0',

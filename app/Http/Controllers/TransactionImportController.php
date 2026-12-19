@@ -10,11 +10,13 @@ use App\Services\CsvImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -47,6 +49,67 @@ class TransactionImportController extends Controller
     ];
 
     public function __construct(private CsvImportService $csvService) {}
+
+    public function showImportForm(Request $request): View
+    {
+        Gate::authorize('create', Transaction::class);
+
+        $importData = session(self::SESSION_KEY);
+
+        if (
+            ! $importData
+            || ($importData['user_id'] ?? null) !== $request->user()->id
+            || ! isset($importData['temp_path'], $importData['created_at'])
+            || now()->timestamp - $importData['created_at'] > self::TEMP_TTL
+            || ! Storage::disk('local')->exists($importData['temp_path'])
+        ) {
+            return view('transactions.import');
+        }
+
+        $accounts = $request->user()->accounts()
+            ->whereNull('archived_at')
+            ->orderBy('name')
+            ->get(['id', 'name', 'type']);
+        $categories = $request->user()->categories()
+            ->where('is_active', true)
+            ->orderBy('type')
+            ->orderBy('name')
+            ->get(['id', 'name', 'type']);
+
+        return view('transactions.import-preview', [
+            'filename' => $importData['filename'],
+            'headers' => $importData['headers'],
+            'rows' => array_slice($importData['rows'], 0, 10),
+            'total_rows' => $importData['total_rows'],
+            'delimiter' => $importData['delimiter'],
+            'mappingFields' => $this->mappingFields,
+            'mapping' => $importData['mapping'],
+            'targetAccountId' => $importData['target_account_id'] ?? null,
+            'targetCategoryId' => $importData['target_category_id'] ?? null,
+            'accounts' => $accounts,
+            'categories' => $categories,
+            'categoryByType' => $categories->groupBy('type'),
+            'batchToken' => $importData['batch_token'],
+        ]);
+    }
+
+    public function importResult(Request $request): View|RedirectResponse
+    {
+        $result = session('fintrack_import_result');
+
+        if (! $result || ($result['user_id'] ?? null) !== $request->user()->id) {
+            return redirect()->route('transactions.index')
+                ->with('error', __('transactions.import_result_expired'));
+        }
+
+        unset($result['user_id']);
+
+        return view('transactions.import-result', [
+            ...$result,
+            'preOpeningCount' => $result['pre_opening_count'] ?? 0,
+            'preOpeningAccounts' => $result['pre_opening_accounts'] ?? '',
+        ]);
+    }
 
     /**
      * Step 1: Upload CSV file, parse, show preview and mapping.
@@ -114,6 +177,8 @@ class TransactionImportController extends Controller
             'total_rows' => $parsed['total_rows'],
             'delimiter' => $parsed['delimiter'],
             'mapping' => $suggestedMapping,
+            'target_account_id' => null,
+            'target_category_id' => null,
             'created_at' => now()->timestamp,
         ]);
 
@@ -124,6 +189,8 @@ class TransactionImportController extends Controller
             'total_rows' => $parsed['total_rows'],
             'mappingFields' => $this->mappingFields,
             'mapping' => $suggestedMapping,
+            'targetAccountId' => null,
+            'targetCategoryId' => null,
             'accounts' => $accounts,
             'categories' => $categories,
             'categoryByType' => $categories->groupBy('type'),
@@ -144,6 +211,20 @@ class TransactionImportController extends Controller
         $request->validate([
             'mapping' => 'required|array',
             'mapping.*' => 'nullable|string',
+            'target_account_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('accounts', 'id')->where(fn ($query) => $query
+                    ->where('user_id', $user->id)
+                    ->whereNull('archived_at')),
+            ],
+            'target_category_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('categories', 'id')->where(fn ($query) => $query
+                    ->where('user_id', $user->id)
+                    ->where('is_active', true)),
+            ],
             'confirm' => 'required|boolean',
             'import_batch_token' => 'required|string',
         ]);
@@ -203,9 +284,23 @@ class TransactionImportController extends Controller
 
         $mapping = $request->input('mapping', []);
         $mapping = array_merge($this->mappingDefaults, $mapping);
+        $targetAccountId = $request->input('target_account_id', $importData['target_account_id'] ?? null);
+        $targetCategoryId = $request->input('target_category_id', $importData['target_category_id'] ?? null);
+        $importData['mapping'] = $mapping;
+        $importData['target_account_id'] = $targetAccountId;
+        $importData['target_category_id'] = $targetCategoryId;
+        session()->put(self::SESSION_KEY, $importData);
 
         // Validate required mappings
-        $requiredFields = ['transaction_date', 'amount', 'type', 'account', 'category'];
+        $requiredFields = ['transaction_date', 'amount', 'type'];
+
+        if (! $targetAccountId && ($mapping['account'] === null || $mapping['account'] === '')) {
+            $requiredFields[] = 'account';
+        }
+
+        if (! $targetCategoryId && ($mapping['category'] === null || $mapping['category'] === '')) {
+            $requiredFields[] = 'category';
+        }
         $missingFields = [];
         foreach ($requiredFields as $field) {
             if ($mapping[$field] === null || $mapping[$field] === '') {
@@ -230,10 +325,14 @@ class TransactionImportController extends Controller
             ->whereNull('archived_at')
             ->get()
             ->keyBy('name');
+        $targetAccount = $targetAccountId ? $accounts->firstWhere('id', (int) $targetAccountId) : null;
         $categories = $user->categories()
             ->where('is_active', true)
             ->get()
             ->keyBy(fn ($c) => $c->name.'|'.$c->type);
+        $targetCategory = $targetCategoryId
+            ? $categories->first(fn ($category) => (int) $category->id === (int) $targetCategoryId)
+            : null;
 
         // Build duplicate fingerprint from existing transactions
         $allUserTransactions = Transaction::where('user_id', $user->id)->get();
@@ -246,14 +345,16 @@ class TransactionImportController extends Controller
             $errors = [];
 
             // Get mapped values
-            $getValue = fn (string $field) => trim((string) ($row[$mapping[$field]] ?? ''));
+            $getValue = fn (string $field) => isset($mapping[$field])
+                ? trim((string) ($row[$mapping[$field]] ?? ''))
+                : '';
             $dateStr = $getValue('transaction_date');
             $amountStr = $getValue('amount');
             $typeStr = strtolower(trim((string) ($row[$mapping['type']] ?? '')));
             $title = $getValue('title');
             $description = $getValue('description');
-            $accountName = $getValue('account');
-            $categoryName = $getValue('category');
+            $accountName = $targetAccount?->name ?? $getValue('account');
+            $categoryName = $targetCategory?->name ?? $getValue('category');
 
             // Validate date
             $date = null;
@@ -307,7 +408,7 @@ class TransactionImportController extends Controller
             }
 
             // Validate account
-            $account = $accounts->get($accountName);
+            $account = $targetAccount ?? $accounts->get($accountName);
             if (! $account) {
                 $errors[] = __(
                     'transactions.import_row_error',
@@ -316,7 +417,15 @@ class TransactionImportController extends Controller
             }
 
             // Validate category
-            if ($account && $typeStr) {
+            if ($targetCategory && $targetCategory->type !== $typeStr) {
+                $category = null;
+                $errors[] = __(
+                    'transactions.import_row_error',
+                    ['row' => $rowNumber, 'field' => 'category', 'message' => __('transactions.import_category_not_found')]
+                );
+            } elseif ($targetCategory) {
+                $category = $targetCategory;
+            } elseif ($account && $typeStr) {
                 $categoryKey = $categoryName.'|'.$typeStr;
                 $category = $categories->get($categoryKey);
                 if (! $category) {
@@ -446,24 +555,29 @@ class TransactionImportController extends Controller
                 );
                 $incomeTotal = array_sum(array_column($incomeRows, 'amount'));
                 $expenseTotal = array_sum(array_column($expenseRows, 'amount'));
+                $preOpening = $this->preOpeningSummary($validRows, $accounts);
 
-                return view('transactions.import-result', [
+                session()->flash('fintrack_import_result', [
+                    'user_id' => $user->id,
                     'filename' => $importData['filename'],
                     'total_rows' => $parsed['total_rows'],
                     'imported_count' => count($validRows),
                     'duplicate_count' => count($duplicateRows),
                     'invalid_count' => count($invalidRows),
-                    'invalid_rows' => $invalidRows,
-                    'duplicate_rows' => array_values($duplicateRows),
+                    'invalid_rows' => array_slice($invalidRows, 0, 10),
+                    'duplicate_rows' => array_values(array_slice($duplicateRows, 0, 10)),
                     'income_total' => $incomeTotal,
                     'expense_total' => $expenseTotal,
+                    'pre_opening_count' => $preOpening['count'],
+                    'pre_opening_accounts' => $preOpening['accounts'],
                 ]);
+
+                return redirect()->route('transactions.import.result');
             } catch (\Exception $e) {
                 Log::error('Import save error: '.$e->getMessage().' at '.$e->getFile().':'.$e->getLine());
-                @unlink($tempPath);
-                session()->forget(self::SESSION_KEY);
 
-                return back()->withErrors([__('transactions.import_save_failed').': '.$e->getMessage()]);
+                return redirect()->route('transactions.import.form')
+                    ->with('error', __('transactions.import_save_failed'));
             }
         }
 
@@ -475,6 +589,7 @@ class TransactionImportController extends Controller
         );
         $incomeTotal = array_sum(array_column($incomeRows, 'amount'));
         $expenseTotal = array_sum(array_column($expenseRows, 'amount'));
+        $preOpening = $this->preOpeningSummary($validRows, $accounts);
 
         return view('transactions.import-confirm', [
             'filename' => $importData['filename'],
@@ -486,10 +601,50 @@ class TransactionImportController extends Controller
             'duplicate_rows' => array_slice($duplicateRows, 0, 10),
             'income_total' => $incomeTotal,
             'expense_total' => $expenseTotal,
+            'preOpeningCount' => $preOpening['count'],
+            'preOpeningAccounts' => $preOpening['accounts'],
             'mapping' => $mapping,
-            'import_batch_token' => $importBatchToken,
+            'targetAccountId' => $targetAccountId,
+            'targetCategoryId' => $targetCategoryId,
+            'targetAccountName' => $targetAccount?->name,
+            'targetCategoryName' => $targetCategory?->name,
+            'importBatchToken' => $importBatchToken,
             'duplicate_choices' => $duplicateChoices,
         ]);
+    }
+
+    /**
+     * Count imported rows dated before their account opening balance date.
+     * Those rows are stored but excluded from balances and summaries by rule.
+     *
+     * @param  list<array{account_id: int, transaction_date: string}>  $validRows
+     * @param  Collection<string, Account>  $accounts
+     * @return array{count: int, accounts: string}
+     */
+    private function preOpeningSummary(array $validRows, Collection $accounts): array
+    {
+        $count = 0;
+        $affected = [];
+
+        foreach ($validRows as $row) {
+            $account = $accounts->first(fn (Account $account) => $account->id === (int) $row['account_id']);
+
+            if (! $account instanceof Account) {
+                continue;
+            }
+
+            if ($row['transaction_date'] < $account->opening_balance_date->toDateString()) {
+                $count++;
+                $affected[$account->name] = $account->name.' ('.__('accounts.opening_balance_date_short', [
+                    'date' => $account->opening_balance_date->isoFormat('D MMM Y'),
+                ]).')';
+            }
+        }
+
+        return [
+            'count' => $count,
+            'accounts' => implode(', ', array_values($affected)),
+        ];
     }
 
     /**

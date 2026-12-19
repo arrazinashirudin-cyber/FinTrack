@@ -16,6 +16,7 @@ return [
     'type' => 'Jenis akun',
     'opening_balance' => 'Saldo awal',
     'opening_balance_date' => 'Tanggal saldo awal',
+    'opening_balance_date_short' => 'saldo awal :date',
     'opening_hint' => 'Aktivitas sebelum tanggal ini tidak dihitung lagi. Transaksi dan transfer yang sudah ada tidak diubah.',
     'status' => 'Status',
     'active' => 'Aktif',

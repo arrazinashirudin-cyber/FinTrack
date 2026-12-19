@@ -35,6 +35,12 @@
             </div>
         </div>
 
+        @if ($preOpeningCount > 0)
+            <div class="mb-6 rounded-lg border border-line bg-canvas p-4 text-sm text-ink dark:border-line-dark dark:bg-elevated dark:text-mist">
+                {{ __('transactions.import_pre_opening_warning', ['count' => $preOpeningCount, 'accounts' => $preOpeningAccounts]) }}
+            </div>
+        @endif
+
         <!-- Totals -->
         <div class="flex justify-between items-center mb-6 p-4 bg-canvas/50 dark:bg-elevated/50 rounded-lg border border-line dark:border-line-dark">
             <div>
@@ -51,18 +57,27 @@
             </div>
         </div>
 
-        <!-- Success message -->
-        <div class="mb-6 bg-income-soft dark:bg-income-ink/10 border border-income-soft dark:border-income-ink rounded-lg p-4">
-            <div class="flex items-start gap-3">
-                <x-icon name="check" class="h-5 w-5 text-income-text dark:text-income-bright mt-0.5" />
-                <div>
-                    <h3 class="text-base font-semibold text-ink dark:text-mist">{{ __('transactions.import_success') }}</h3>
-                    <p class="mt-1 text-sm text-muted dark:text-haze">
-                        {{ __('transactions.import_success_message', ['count' => $imported_count]) }}
-                    </p>
+        @if ($imported_count > 0)
+            <div class="mb-6 bg-income-soft dark:bg-income-ink/10 border border-income-soft dark:border-income-ink rounded-lg p-4">
+                <div class="flex items-start gap-3">
+                    <x-icon name="check" class="h-5 w-5 text-income-text dark:text-income-bright mt-0.5" />
+                    <div>
+                        <h3 class="text-base font-semibold text-ink dark:text-mist">{{ __('transactions.import_success') }}</h3>
+                        <p class="mt-1 text-sm text-muted dark:text-haze">
+                            {{ __('transactions.import_success_message', ['count' => $imported_count, 'failed' => $invalid_count, 'duplicates' => $duplicate_count]) }}
+                        </p>
+                    </div>
                 </div>
             </div>
-        </div>
+        @elseif ($invalid_count > 0)
+            <div class="mb-6">
+                <x-error-state>{{ __('transactions.import_all_failed', ['count' => $invalid_count]) }}</x-error-state>
+            </div>
+        @else
+            <div class="mb-6 rounded-lg border border-line bg-canvas p-4 text-sm text-ink dark:border-line-dark dark:bg-elevated dark:text-mist">
+                {{ __('transactions.import_all_duplicates') }}
+            </div>
+        @endif
 
         <!-- Invalid rows detail -->
         @if ($invalid_count > 0)
@@ -94,6 +109,11 @@
                         </tbody>
                     </table>
                 </div>
+                @if ($invalid_count > 10)
+                    <p class="mt-2 text-xs text-muted dark:text-haze">
+                        {{ __('transactions.import_showing_first_errors', ['count' => 10, 'total' => $invalid_count]) }}
+                    </p>
+                @endif
             </div>
         @endif
 
@@ -132,6 +152,11 @@
                         </tbody>
                     </table>
                 </div>
+                @if ($duplicate_count > 10)
+                    <p class="mt-2 text-xs text-muted dark:text-haze">
+                        {{ __('transactions.import_showing_first_duplicates', ['count' => 10, 'total' => $duplicate_count]) }}
+                    </p>
+                @endif
             </div>
         @endif
 

@@ -1,6 +1,11 @@
 import Alpine from 'alpinejs';
+import { initializeTransactionCalculators } from './transaction-calculator.js';
+import { initializeThemeSwitcher } from './theme-switcher.js';
 
 window.Alpine = Alpine;
+
+initializeTransactionCalculators();
+initializeThemeSwitcher();
 
 // Global sidebar state management
 document.addEventListener('alpine:init', () => {

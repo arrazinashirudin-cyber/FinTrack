@@ -4,7 +4,8 @@
 
         function preference() {
             try {
-                return localStorage.getItem(key) || 'system';
+                var saved = localStorage.getItem(key);
+                return ['light', 'dark', 'system'].indexOf(saved) !== -1 ? saved : 'system';
             } catch (e) {
                 return 'system';
             }
@@ -33,7 +34,7 @@
                     localStorage.setItem(key, pref);
                 } catch (e) {}
                 apply(pref, true);
-                document.dispatchEvent(new CustomEvent('fintrack-theme-change', { detail: pref }));
+                window.dispatchEvent(new CustomEvent('fintrack-theme-change', { detail: pref }));
             },
         };
 

@@ -16,6 +16,7 @@ return [
     'type' => 'Account type',
     'opening_balance' => 'Opening balance',
     'opening_balance_date' => 'Opening balance date',
+    'opening_balance_date_short' => 'opening balance :date',
     'opening_hint' => 'Activity before this date is not counted again. Existing transactions and transfers stay unchanged.',
     'status' => 'Status',
     'active' => 'Active',

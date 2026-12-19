@@ -17,6 +17,18 @@
     </x-slot>
 
     <x-card class="p-5 sm:p-6">
+        @if ($errors->any())
+            <div class="mb-5">
+                <x-error-state>
+                    <ul class="list-inside list-disc space-y-1">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </x-error-state>
+            </div>
+        @endif
+
         <!-- File info -->
         <div class="mb-6 bg-canvas/50 dark:bg-elevated/50 rounded-lg p-4 border border-line dark:border-line-dark">
             <div class="flex items-center gap-4 mb-3">
@@ -73,6 +85,8 @@
         <form method="POST" action="{{ route('transactions.import.confirm') }}">
             @csrf
             @method('POST')
+            <input type="hidden" name="confirm" value="0">
+            <input type="hidden" name="import_batch_token" value="{{ $batchToken }}">
 
             <h3 class="text-base font-semibold text-ink dark:text-mist mb-4">
                 {{ __('transactions.import_mapping') }}
@@ -82,7 +96,11 @@
                 @foreach ($mappingFields as $field => $label)
                     <div class="flex flex-col gap-2">
                         <label class="text-sm font-medium text-ink dark:text-mist">
-                            {{ $label }}
+                            {{ match ($field) {
+                                'account' => __('transactions.import_account_column'),
+                                'category' => __('transactions.import_category_column'),
+                                default => $label,
+                            } }}
                         </label>
                         <select
                             name="mapping[{{ $field }}]"
@@ -109,10 +127,10 @@
                 <h4 class="text-sm font-semibold text-ink dark:text-mist mb-3">
                     {{ __('transactions.import_account') }}
                 </h4>
-                <select name="mapping[account]" class="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink dark:border-line-dark dark:bg-[#0E1013] dark:text-mist focus:border-accent focus:ring-accent">
+                <select name="target_account_id" class="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink dark:border-line-dark dark:bg-[#0E1013] dark:text-mist focus:border-accent focus:ring-accent">
                     <option value="">{{ __('transactions.import_select_account') }}</option>
                     @foreach ($accounts as $account)
-                        <option value="{{ $account->name }}" {{ ($mapping['account'] ?? null) === $account->name ? 'selected' : '' }}>
+                        <option value="{{ $account->id }}" @selected((string) old('target_account_id', $targetAccountId ?? '') === (string) $account->id)>
                             {{ $account->name }} ({{ $account->type }})
                         </option>
                     @endforeach
@@ -127,13 +145,13 @@
                 <h4 class="text-sm font-semibold text-ink dark:text-mist mb-3">
                     {{ __('transactions.import_category') }}
                 </h4>
-                <select name="mapping[category]" class="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink dark:border-line-dark dark:bg-[#0E1013] dark:text-mist focus:border-accent focus:ring-accent">
+                <select name="target_category_id" class="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink dark:border-line-dark dark:bg-[#0E1013] dark:text-mist focus:border-accent focus:ring-accent">
                     <option value="">{{ __('transactions.import_select_category') }}</option>
                     @foreach ($categoryByType as $type => $categories)
                         <optgroup label="{{ $type === 'income' ? __('transactions.income') : __('transactions.expense') }}">
                             @foreach ($categories as $category)
-                                <option value="{{ $category->name }}" {{ ($mapping['category'] ?? null) === $category->name ? 'selected' : '' }}>
-                                    {{ $category->name }}
+                                <option value="{{ $category->id }}" @selected((string) old('target_category_id', $targetCategoryId ?? '') === (string) $category->id)>
+                                    {{ $category->name }} ({{ $type === 'income' ? __('transactions.income') : __('transactions.expense') }})
                                 </option>
                             @endforeach
                         </optgroup>

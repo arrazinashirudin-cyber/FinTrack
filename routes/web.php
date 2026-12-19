@@ -31,6 +31,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('accounts/{account}/archive', [AccountController::class, 'archive'])->name('accounts.archive');
     Route::patch('accounts/{account}/restore', [AccountController::class, 'restore'])->name('accounts.restore');
 
+    Route::get('transactions/import', [TransactionImportController::class, 'showImportForm'])
+        ->name('transactions.import.form');
+    Route::get('transactions/import/result', [TransactionImportController::class, 'importResult'])
+        ->name('transactions.import.result');
     Route::resource('transactions', TransactionController::class);
     Route::resource('transfers', TransferController::class);
 

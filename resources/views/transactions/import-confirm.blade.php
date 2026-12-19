@@ -37,6 +37,12 @@
             </div>
         </div>
 
+        @if ($preOpeningCount > 0)
+            <div class="mb-6 rounded-lg border border-line bg-canvas p-4 text-sm text-ink dark:border-line-dark dark:bg-elevated dark:text-mist">
+                {{ __('transactions.import_pre_opening_warning', ['count' => $preOpeningCount, 'accounts' => $preOpeningAccounts]) }}
+            </div>
+        @endif
+
         <!-- Totals -->
         <div class="flex justify-between items-center mb-6 p-4 bg-canvas/50 dark:bg-elevated/50 rounded-lg border border-line dark:border-line-dark">
             <div>
@@ -134,6 +140,7 @@
                                     <td class="px-4 py-3 text-center border-b border-line dark:border-line-dark">
                                         <input type="checkbox" name="duplicate_choices[{{ $dupKey }}]" value="import"
                                             {{ (($duplicate_choices[$dup['row']] ?? 'skip') === 'import') ? 'checked' : '' }}
+                                            form="csv-import-confirm"
                                             class="rounded-md text-slateblue focus:ring-slateblue" />
                                     </td>
                                 </tr>
@@ -150,11 +157,16 @@
         @endif
 
         <!-- Confirmation form -->
-        <form method="POST" action="{{ route('transactions.import.confirm') }}">
+        <form id="csv-import-confirm" method="POST" action="{{ route('transactions.import.confirm') }}" x-data="{ submitting: false }" x-on:submit="submitting = true">
             @csrf
             @method('POST')
             <input type="hidden" name="confirm" value="1">
             <input type="hidden" name="import_batch_token" value="{{ $importBatchToken }}">
+            <input type="hidden" name="target_account_id" value="{{ $targetAccountId ?? '' }}">
+            <input type="hidden" name="target_category_id" value="{{ $targetCategoryId ?? '' }}">
+            @foreach ($mapping as $field => $value)
+                <input type="hidden" name="mapping[{{ $field }}]" value="{{ $value }}">
+            @endforeach
 
             <!-- Mapping summary -->
             <div class="mb-6 bg-canvas/50 dark:bg-elevated/50 rounded-lg p-4 border border-line dark:border-line-dark">
@@ -178,6 +190,18 @@
                             <span class="text-sm font-medium text-ink dark:text-mist">{{ $value ?? __('transactions.import_not_mapped') }}</span>
                         </div>
                     @endforeach
+                    @if ($targetAccountName)
+                        <div class="flex items-center justify-between p-2 bg-surface dark:bg-[#0E1013] rounded border border-line dark:border-line-dark">
+                            <span class="text-sm text-muted dark:text-haze">{{ __('transactions.import_account') }}</span>
+                            <span class="text-sm font-medium text-ink dark:text-mist">{{ $targetAccountName }}</span>
+                        </div>
+                    @endif
+                    @if ($targetCategoryName)
+                        <div class="flex items-center justify-between p-2 bg-surface dark:bg-[#0E1013] rounded border border-line dark:border-line-dark">
+                            <span class="text-sm text-muted dark:text-haze">{{ __('transactions.import_category') }}</span>
+                            <span class="text-sm font-medium text-ink dark:text-mist">{{ $targetCategoryName }}</span>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -185,15 +209,10 @@
                 <x-button variant="secondary" :href="route('transactions.import')">
                     {{ __('transactions.import_edit_mapping') }}
                 </x-button>
-                @if ($valid_count > 0)
-                    <x-primary-button type="submit" onclick="return confirm('{{ __addslashes(transactions.import_confirm_save) }}')">
-                        {{ __('transactions.import_save') }}
-                    </x-primary-button>
-                @else
-                    <x-button disabled>
-                        {{ __('transactions.import_save') }}
-                    </x-button>
-                @endif
+                <x-primary-button type="submit" x-bind:disabled="submitting">
+                    <span x-show="!submitting">{{ $valid_count > 0 ? __('transactions.import_save') : __('transactions.import_finish') }}</span>
+                    <span x-show="submitting" x-cloak>{{ __('transactions.import_processing') }}</span>
+                </x-primary-button>
             </div>
         </form>
     </x-card>

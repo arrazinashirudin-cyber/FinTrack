@@ -2,7 +2,6 @@
 <?php
 
 use App\Models\Account;
-use App\Models\Budget;
 use App\Models\Transaction;
 use App\Models\User;
 
@@ -35,6 +34,26 @@ test('lists only the signed in user transactions', function () {
     $response->assertOk();
     $response->assertSee('Milik saya');
     $response->assertDontSee('Milik orang lain');
+});
+
+test('renders the calculator on the transaction form without saving a transaction', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)->get(route('transactions.create'));
+
+    $response->assertOk()
+        ->assertSee('id="calculator-toggle"', false)
+        ->assertSee('type="button" id="calculator-use-result"', false)
+        ->assertSee('type="text"', false)
+        ->assertSee('data-amount-input', false)
+        ->assertSee('data-theme-switcher', false)
+        ->assertSee('data-theme-choice="light"', false)
+        ->assertSee('data-theme-choice="dark"', false)
+        ->assertSee('data-theme-choice="system"', false)
+        ->assertSee('data-theme-thumb', false)
+        ->assertSee('name="amount"', false);
+
+    $this->assertDatabaseCount('transactions', 0);
 });
 
 test('stores a transaction for the signed in user and ignores a submitted user id', function () {
@@ -619,7 +638,6 @@ test('dashboard calculates income and expense on opening balance date', function
     $response->assertSee('Rp 100');
     $response->assertSee('Rp 50');
 });
-
 
 test('rejects archived or another users account when creating a transaction', function () {
     $user = User::factory()->create();
